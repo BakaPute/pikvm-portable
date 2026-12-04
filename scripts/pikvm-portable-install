@@ -263,7 +263,7 @@ def file_map():
     result[LIB / 'pikvm_oled.py'] = ((REPO / 'scripts/pikvm_oled.py').read_bytes(), 0o644)
     result[LIB / 'pikvm_gpio.py'] = ((REPO / 'scripts/pikvm_gpio.py').read_bytes(), 0o644)
     result[LIB / 'pikvm_transfer.py'] = ((REPO / 'scripts/pikvm_transfer.py').read_bytes(), 0o644)
-    for name in ('pikvm_config.py','pikvm_settings.py','pikvm_activity.py','pikvm_oled_ui.py','pikvm_oled_nav.py','pikvm_oled_control.py','pikvm_gestures.py','pikvm_iso.py'):
+    for name in ('pikvm_config.py','pikvm_settings.py','pikvm_activity.py','pikvm_oled_ui.py','pikvm_oled_nav.py','pikvm_oled_control.py','pikvm_gestures.py','pikvm_iso.py','pikvm_rp2040.py'):
         result[LIB / name] = ((REPO / 'scripts' / name).read_bytes(), 0o644)
     for name in ('pikvm_security.py','pikvm_security_bridge.py','pikvm_security_admin.py','pikvm_security_gateway.py','pikvm_security_migration.py','pikvm_access.py','pikvm_ssh.py','pikvm-maintenance-command','pikvm-security-authorized-keys','pikvm-security-ssh'):
         result[LIB/name]=((REPO/'scripts'/name).read_bytes(),0o755 if name.startswith('pikvm-') else 0o644)

@@ -532,7 +532,7 @@
             const data =
                 await response.json();
 
-            if (!data.ok) {
+            if (!data.ok || !data.battery) {
                 throw new Error();
             }
 
@@ -557,10 +557,7 @@
                     data.battery.charging
                 );
 
-            const chargeRate =
-                Number(
-                    data.battery.charge_rate
-                );
+            const chargeRate = data.battery.charge_rate;
 
 
             const innerWidth = 21;
@@ -578,8 +575,10 @@
                     ? `En charge\n`
                     : `Batterie\n`) +
                 `Niveau : ${percent.toFixed(1)} %\n` +
-                `Tension : ${voltage.toFixed(3)} V\n` +
-                `Variation : ${chargeRate >= 0 ? "+" : ""}${chargeRate.toFixed(2)} %/h`;
+                `Tension : ${voltage.toFixed(3)} V` +
+                (typeof chargeRate === "number"
+                    ? `\nVariation : ${chargeRate >= 0 ? "+" : ""}${chargeRate.toFixed(2)} %/h`
+                    : "");
 
         }
 

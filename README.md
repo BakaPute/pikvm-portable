@@ -6,6 +6,8 @@ Candidate Portable OS : [RC13.2 — permissions, portail utilisateurs et mémoir
 Les tests automatiques utilisent des images synthétiques ; suivre le précontrôle
 et la procédure de sauvegarde avant toute installation sur le Pi.
 
+La branche de développement révision C documente le profil [Pi Zero 2 W + RP2040](docs/rp2040-rev-c.md), les images de laboratoire et leur validation.
+
 L'objectif est de disposer d'un PiKVM autonome sur batterie avec :
 
 - alimentation par batterie 18650 ;

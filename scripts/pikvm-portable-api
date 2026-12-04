@@ -29,6 +29,7 @@ share = load_share()
 sys.path.insert(0, '/usr/local/lib/pikvm-portable')
 sys.path.insert(1, str(Path(__file__).resolve().parent))
 import pikvm_oled as oled
+import pikvm_rp2040 as rp2040
 UNITS = ('kvmd.service', 'kvmd-nginx.service', 'wifi-wizard-api.service',
          'pikvm-share-api.service', 'pikvm-portable-api.service',
          'pikvm-power-hold.service', 'pikvm-auto-shutdown.service',
@@ -193,6 +194,13 @@ class Handler(share.Handler):
                 from pikvm_security_admin import SecurityAdmin
                 from pikvm_security import native_admin
                 result=SecurityAdmin().dispatch(delegated or native_admin(owner),route,self.body() if post else None)
+            elif route == 'settings/rp2040':
+                from pikvm_access import required
+                from pikvm_security import native_admin
+                actor = delegated or native_admin(owner)
+                data = self.body() if post else None
+                actor.require(*required(self.command, self.path, data))
+                result = rp2040.request(data) if post else rp2040.status()
             elif route.startswith('settings') or route in ('activity','idle','idle/simulate','report','integrity'):
                 from pikvm_config import ConfigError
                 settings=backend.settings
@@ -250,7 +258,7 @@ class Handler(share.Handler):
             self.reply(200, {'ok': True, 'result': result})
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
-        except (share.ShareError, oled.OledError) as exc:
+        except (share.ShareError, oled.OledError, rp2040.HardwareError) as exc:
             self.reply(exc.status, {'ok': False, 'error': str(exc)})
         except (ValueError, UnicodeError):
             self.reply(400, {'ok': False, 'error': 'Requête invalide.'})

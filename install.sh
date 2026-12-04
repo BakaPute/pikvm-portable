@@ -16,6 +16,10 @@ if [ "${1:-}" != "--initial-hardware-setup" ]; then
     exit 2
 fi
 shift
+if [ -f /etc/pikvm-rp2040/revision-c ]; then
+    echo "Installation matérielle historique incompatible avec le profil révision C." >&2
+    exit 2
+fi
 
 # ------------------------------------------------------------
 # PiKVM Portable - Installation automatique

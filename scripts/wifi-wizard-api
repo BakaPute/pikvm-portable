@@ -649,6 +649,10 @@ def image_folders_run(action, payload):
 
 
 def get_battery_status():
+    if Path('/etc/pikvm-rp2040/revision-c').is_file():
+        from pikvm_rp2040 import battery_status
+        return battery_status()
+
     def read_word(reg):
         hi = int(subprocess.check_output(
             ["i2cget", "-y", "1", "0x36", hex(reg), "b"],

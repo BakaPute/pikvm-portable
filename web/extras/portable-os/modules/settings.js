@@ -2,6 +2,7 @@ import {el,button,card,hint,row,field,dialog,notify,table} from '../core/ui.js';
 import {saveTheme,getTheme} from '../core/preferences.js';
 import {unpackPixels} from './oled.js';
 import {mountUsers} from './users.js';
+import {mountRp2040} from './rp2040.js';
 
 const pageNames={main:'Accueil / réseau',battery:'Batterie',system:'Système : CPU / RAM / température',system_details:'Mémoire et durée',network:'Réseau',network_details:'Connexion et signal',usb:'USB et lecteurs',transfer:'Transfert USB (conditionnel)'};
 const commandNames={'msd-dropdown':'Lecteur ISO',share:'Clé USB','atx-dropdown':'ATX','shortcuts-dropdown':'Raccourcis','macro-dropdown':'Macros','text-dropdown':'Texte','system-dropdown':'Vidéo & HID'};
@@ -10,6 +11,7 @@ const clone=value=>structuredClone(value);
 export const settings={id:'settings',title:'Paramètres',subtitle:'Configuration partagée, diagnostics et sauvegarde des préférences.',icon:'settings',group:'SYSTÈME',
     mount(outlet,context){
         const {api,store,action}=context;
+        let hardwareCleanup;
         let live=true,documentConfig,draft,selected=0,dirty=false,loading=false,frameTimer,frameController,diagnosticTimer,draftTimer,draftController,previewEpoch=0,draftBusy=false,draftQueued=false,usersCleanup;
         const error=el('p',{role:'alert',class:'alert',hidden:true}),state=el('p',{role:'status'}),categories=el('nav',{'aria-label':'Catégories des paramètres',class:'settings-categories'});
         const content=el('div',{class:'settings-content'}),search=el('input',{type:'search',placeholder:'Rechercher un paramètre…','aria-label':'Rechercher dans les paramètres'});
@@ -94,6 +96,7 @@ export const settings={id:'settings',title:'Paramètres',subtitle:'Configuration
             if(!documentConfig)return;
             stopPreview();clearTimeout(diagnosticTimer);content.replaceChildren();categories.replaceChildren();
             usersCleanup?.();usersCleanup=null;
+            hardwareCleanup?.();hardwareCleanup=null;
             apply.disabled=!dirty||loading||store.data.session!=='ready';cancel.disabled=!dirty||loading;restore.disabled=loading||store.data.session!=='ready';
             documentConfig.categories.forEach((name,index)=>categories.append(button(name,()=>{selected=index;search.value='';render();},'quiet',{'aria-current':selected===index?'page':'false'})));
             if(!context.can||context.can('accounts.view'))categories.append(button('Utilisateurs et permissions',()=>{selected=12;search.value='';render();},'quiet',{'aria-current':selected===12?'page':'false'}));
@@ -121,7 +124,11 @@ export const settings={id:'settings',title:'Paramètres',subtitle:'Configuration
             }),'quiet'),hint(limits.power),hint(limits.presence)));refreshIdle();}
             if(selected===2)content.append(card('Mesures et limites',hint(limits.battery),el('a',{href:'#power',class:'button'},'Batterie et alimentation')));
             if(selected===3){content.append(oledPages(),card('Aperçu du brouillon · données d’exemple',field('Page de l’aperçu',previewPage),draftPreview,draftStatus),card('Miroir natif en direct',preview,previewStatus,hint(limits.oled)));refreshPreview();refreshDraft();}
-            if(selected===4)content.append(card('Protections matérielles conservées',hint(limits.button),hint('GPIO18 : lecture optimisée RC8 inchangée. GPIO17 n’est jamais configurable.')));
+            if(selected===4){
+                const historical=card('Protections matérielles conservées',hint(limits.button),hint('GPIO18 : lecture optimisée RC8 inchangée. GPIO17 n’est jamais configurable.'));
+                content.append(historical);
+                if(!context.can||context.can('system.diagnostics'))hardwareCleanup=mountRp2040(content,context,historical);
+            }
             if(selected===5)content.append(kvmCommands(),hint(limits.kvm),el('a',{href:'#kvm',class:'button'},'Ouvrir la console KVM'));
             if(selected===6)content.append(card('Lecteurs et intégrité',hint(limits.storage),el('a',{href:'#images',class:'button'},'Images & Drive 0'),el('a',{href:'#share',class:'button'},'PIKVM-SHARE'),el('a',{href:'#tools',class:'button'},'Diagnostic USB')));
             if(selected===7)content.append(card('Connexion et récupération',hint('Les préférences ci-dessus ne modifient aucune interface réseau. Les changements Wi-Fi/hotspot conservent leurs confirmations dans la page Réseau.'),el('a',{href:'#network',class:'button'},'Ouvrir Réseau')));
@@ -168,5 +175,5 @@ export const settings={id:'settings',title:'Paramètres',subtitle:'Configuration
         document.addEventListener('visibilitychange',visibility);
         const beforeUnload=event=>{if(dirty){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',beforeUnload);
         const unsub=store.subscribe(data=>{if(data.session!=='ready'){apply.disabled=restore.disabled=true;stopPreview();clearTimeout(diagnosticTimer);}});
-        load();return()=>{live=false;usersCleanup?.();stopPreview();clearTimeout(diagnosticTimer);unsub();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('beforeunload',beforeUnload);};
+        load();return()=>{live=false;usersCleanup?.();hardwareCleanup?.();stopPreview();clearTimeout(diagnosticTimer);unsub();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('beforeunload',beforeUnload);};
     }};

@@ -25,3 +25,6 @@ __pycache__/
 PIKVM-SHARE*.img
 PIKVM-SHARE*.sha256
 .PIKVM-SHARE*.img
+
+/build-rp2040/
+/rp2040/pi/pikvm-rp2040

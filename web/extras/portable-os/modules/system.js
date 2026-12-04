@@ -36,7 +36,8 @@ export const power = {id: 'power', title: 'Batterie & alimentation', subtitle: '
         function update() {
             const battery = store.get('battery'), system = store.get('system');
             measurements.replaceChildren(el('div', {class: 'large-value'}, battery ? `${battery.percent} %` : '—'),
-                hint(battery ? `${battery.voltage} V · ${battery.charging ? 'En charge' : 'Sur batterie'} · ${battery.state}` : 'Mesure MAX17048 indisponible.'));
+                hint(battery ? `${battery.voltage} V · ${battery.charging === null
+                    ? battery.state : `${battery.charging ? 'En charge' : 'Sur batterie'} · ${battery.state}`}` : 'Mesure MAX17048 indisponible.'));
             const auto = system?.services?.items?.['pikvm-auto-shutdown.service'];
             policy.replaceChildren(badge(auto?.ActiveState || 'État non confirmé'),
                 hint(`Démarrage : ${auto?.UnitFileState || 'non confirmé'}. Portable OS ne démarre et n’active jamais ce service automatiquement.`),

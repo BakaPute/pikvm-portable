@@ -65,8 +65,10 @@ def required(method,raw,data=None,current_settings=None):
             return ('accounts.view',) if not post else () # mutations have their own granular checks
         reads={'status':('system.diagnostics',),'usb':('share.status',),'logs':('system.logs',),'oled':('oled.view',),
                'settings':(),'settings/current':(),'settings/export':('system.export',),
-               'idle':('system.diagnostics',),'integrity':('system.diagnostics',),'report':('system.export',)}
+               'idle':('system.diagnostics',),'integrity':('system.diagnostics',),'report':('system.export',),
+               'settings/rp2040':('system.diagnostics',)}
         if not post and route in reads:return reads[route]
+        if post and route=='settings/rp2040':return ('system.settings','oled.pages','oled.notifications')
         if post and route=='activity':return ()
         if post and route=='settings/preview':return ('oled.view',)
         if post and route in ('settings/import','settings/reset'):return ('system.restore','system.settings','oled.pages','oled.durations','oled.gestures','oled.notifications')

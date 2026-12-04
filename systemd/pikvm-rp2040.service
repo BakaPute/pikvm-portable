@@ -1,0 +1,20 @@
+[Unit]
+Description=Portable OS RP2040 UART bridge
+ConditionPathExists=/etc/pikvm-rp2040/revision-c
+After=kvmd.service
+
+[Service]
+Type=simple
+ExecCondition=/usr/local/lib/pikvm-portable/check-rp2040-profile
+ExecStart=/usr/local/bin/pikvm-rp2040 /dev/serial0
+RuntimeDirectory=pikvm-rp2040
+RuntimeDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

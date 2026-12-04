@@ -1,0 +1,4 @@
+# Ajouter sur une carte SD de laboratoire après revue des overlays existants.
+enable_uart=1
+dtoverlay=disable-bt
+dtoverlay=gpio-poweroff,gpiopin=17,active_delay_ms=100,inactive_delay_ms=100,timeout_ms=10000

@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+for unit in pikvm-power-hold.service pikvm-button-menu.service pikvm-oled-custom.service; do
+    state=$(systemctl is-enabled "$unit" 2>/dev/null || :)
+    case "$state" in
+        masked) ;;
+        *) echo "Profil révision C refusé : $unit doit être masqué." >&2; exit 1 ;;
+    esac
+    if systemctl is-active --quiet "$unit"; then
+        echo "Profil révision C refusé : $unit est encore actif." >&2
+        exit 1
+    fi
+done
+
+if test -x /usr/lib/systemd/system-shutdown/pikvm-power-cut; then
+    echo "Profil révision C refusé : déplacer le hook historique pikvm-power-cut." >&2
+    exit 1
+fi
+
+if ! test -L /sys/bus/platform/drivers/poweroff-gpio/power_ctrl; then
+    echo "Profil révision C refusé : vérifier le pilote gpio-poweroff." >&2
+    exit 1
+fi
+
+# OF cells are big endian: phandle (4 bytes), pin number, flags.
+set -- $(od -An -t u1 -j 4 -N 8 /sys/firmware/devicetree/base/power_ctrl/gpios)
+if test "$*" != "0 0 0 17 0 0 0 0"; then
+    echo "Profil révision C refusé : GPIO17 actif à HIGH requis." >&2
+    exit 1
+fi
