@@ -36,4 +36,4 @@ D1 et D2 sont des SS34. R4, 10 kΩ, relie la gate de Q2 à GND. Le drain de Q3 e
 | Ventilateur deux fils | Positif → 5V_SYS. Négatif → drain Q4 AO3400. Source Q4 → GND, gate → GP8 via R5 100 Ω et → GND via R6 10 kΩ. D2 a son anode côté négatif du ventilateur et sa cathode sur 5V_SYS. |
 | Alimentation et masse du Pi | 5V_SYS → broche 2 ou 4, GND commun → broche 6. Les deux rails 3,3 V restent isolés. |
 
-Le port USB-C externe est prévu pour les données du PiKVM et la recharge. Le raccordement VBUS, les protections contre les retours de courant et la recharge simultanée seront définis après la sélection du module de charge et la validation électrique. Le plan de validation se trouve dans le [guide de migration](rp2040-rev-c.md).
+Le plan d’origine affecte USB_VBUS à l’entrée CHARGE+ et sépare ce rail de 5V_SYS. Le routage IN− / OUT−, l’absence de réalimentation et la recharge simultanée restent à valider. Voir le [dossier matériel révision C](materiel/revision-c/README.md) pour les plans originaux, la netlist et les conditions de raccordement.

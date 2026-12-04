@@ -1,0 +1,1269 @@
+{
+  "revision": "C",
+  "statut": "netlist documentaire expérimentale, sans empreintes",
+  "nets": {
+    "BAT_CELL+": {
+      "tension": "0–4,20 V",
+      "bornes": [
+        {
+          "repere": "B1",
+          "broche": "positif",
+          "statut": "prévu"
+        },
+        {
+          "repere": "M1",
+          "broche": "B+",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "BAT_CELL-": {
+      "tension": "référence cellule",
+      "bornes": [
+        {
+          "repere": "B1",
+          "broche": "negatif",
+          "statut": "prévu"
+        },
+        {
+          "repere": "M1",
+          "broche": "B-",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "BAT_PROT+": {
+      "tension": "tension cellule protégée",
+      "bornes": [
+        {
+          "repere": "M1",
+          "broche": "OUT+",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U4",
+          "broche": "BAT+",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "Q1A",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1B",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1C",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1D",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R1",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R2",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "BAT_SW+": {
+      "tension": "tension cellule commutée",
+      "bornes": [
+        {
+          "repere": "M2",
+          "broche": "IN+",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1A",
+          "broche": "3",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1B",
+          "broche": "3",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1C",
+          "broche": "3",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1D",
+          "broche": "3",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "GND": {
+      "tension": "0 V protégé",
+      "bornes": [
+        {
+          "repere": "M1",
+          "broche": "IN-",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "M1",
+          "broche": "OUT-",
+          "statut": "prévu"
+        },
+        {
+          "repere": "M2",
+          "broche": "IN-",
+          "statut": "prévu"
+        },
+        {
+          "repere": "M2",
+          "broche": "OUT-",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U1",
+          "broche": "P1.22",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U2",
+          "broche": "J8.6",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U3",
+          "broche": "1",
+          "statut": "à confirmer"
+        },
+        {
+          "repere": "U4",
+          "broche": "BAT-",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "J1",
+          "broche": "A1",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "A12",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "B1",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "B12",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J2",
+          "broche": "C",
+          "statut": "prévu"
+        },
+        {
+          "repere": "J2",
+          "broche": "S1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q2",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q3",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q4",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R4",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R6",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R12",
+          "broche": "2",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "R13",
+          "broche": "2",
+          "statut": "conditionnel"
+        }
+      ]
+    },
+    "GATE_PWR": {
+      "tension": "0 à BAT_PROT+",
+      "bornes": [
+        {
+          "repere": "Q1A",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1B",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1C",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q1D",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q2",
+          "broche": "3",
+          "statut": "prévu"
+        },
+        {
+          "repere": "D1",
+          "broche": "A",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R1",
+          "broche": "2",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "BTN": {
+      "tension": "0 à BAT_PROT+",
+      "bornes": [
+        {
+          "repere": "J2",
+          "broche": "S2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q3",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "D1",
+          "broche": "K",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R2",
+          "broche": "2",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "5V_SYS": {
+      "tension": "5,0 V cible",
+      "bornes": [
+        {
+          "repere": "M2",
+          "broche": "OUT+",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U1",
+          "broche": "P1.23",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U2",
+          "broche": "J8.2",
+          "statut": "alternative"
+        },
+        {
+          "repere": "U2",
+          "broche": "J8.4",
+          "statut": "alternative"
+        },
+        {
+          "repere": "M3",
+          "broche": "positif",
+          "statut": "prévu"
+        },
+        {
+          "repere": "D2",
+          "broche": "K",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "3V3_SYS": {
+      "tension": "3,3 V nominal",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.21",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U3",
+          "broche": "2",
+          "statut": "à confirmer"
+        },
+        {
+          "repere": "R10",
+          "broche": "2",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "R11",
+          "broche": "2",
+          "statut": "conditionnel"
+        }
+      ]
+    },
+    "USB_VBUS": {
+      "tension": "5 V nominal",
+      "bornes": [
+        {
+          "repere": "M1",
+          "broche": "IN+",
+          "statut": "prévu"
+        },
+        {
+          "repere": "J1",
+          "broche": "A4",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "A9",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "B4",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "B9",
+          "statut": "selon embase"
+        }
+      ]
+    },
+    "USB_DP": {
+      "tension": "USB 2.0 différentiel",
+      "bornes": [
+        {
+          "repere": "U2",
+          "broche": "USB_DP",
+          "statut": "à valider"
+        },
+        {
+          "repere": "J1",
+          "broche": "A6",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "B6",
+          "statut": "selon embase"
+        }
+      ]
+    },
+    "USB_DM": {
+      "tension": "USB 2.0 différentiel",
+      "bornes": [
+        {
+          "repere": "U2",
+          "broche": "USB_DM",
+          "statut": "à valider"
+        },
+        {
+          "repere": "J1",
+          "broche": "A7",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "B7",
+          "statut": "selon embase"
+        }
+      ]
+    },
+    "CC1": {
+      "tension": "selon Rp/Rd",
+      "bornes": [
+        {
+          "repere": "J1",
+          "broche": "A5",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "R12",
+          "broche": "1",
+          "statut": "conditionnel"
+        }
+      ]
+    },
+    "CC2": {
+      "tension": "selon Rp/Rd",
+      "bornes": [
+        {
+          "repere": "J1",
+          "broche": "B5",
+          "statut": "selon embase"
+        },
+        {
+          "repere": "R13",
+          "broche": "1",
+          "statut": "conditionnel"
+        }
+      ]
+    },
+    "RP_TX": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R8",
+          "broche": "2",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "PI_RX": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U2",
+          "broche": "J8.10",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R8",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "PI_TX": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U2",
+          "broche": "J8.8",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R7",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "RP_RX": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R7",
+          "broche": "2",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "PI_LIVE": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U2",
+          "broche": "J8.11",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R9",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "RP_LIVE": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.10",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R9",
+          "broche": "2",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "POWER_HOLD": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.3",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R3",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "Q2_GATE": {
+      "tension": "0/~3,3 V",
+      "bornes": [
+        {
+          "repere": "Q2",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R3",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R4",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "ENC_A": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.4",
+          "statut": "prévu"
+        },
+        {
+          "repere": "J2",
+          "broche": "A",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "ENC_B": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.5",
+          "statut": "prévu"
+        },
+        {
+          "repere": "J2",
+          "broche": "B",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "BTN_SENSE": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.6",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q3",
+          "broche": "3",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "SDA": {
+      "tension": "0/3,3 V, drain ouvert",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.7",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U3",
+          "broche": "4",
+          "statut": "à confirmer"
+        },
+        {
+          "repere": "U4",
+          "broche": "SDA",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "R10",
+          "broche": "1",
+          "statut": "conditionnel"
+        }
+      ]
+    },
+    "SCL": {
+      "tension": "0/3,3 V, drain ouvert",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.8",
+          "statut": "prévu"
+        },
+        {
+          "repere": "U3",
+          "broche": "3",
+          "statut": "à confirmer"
+        },
+        {
+          "repere": "U4",
+          "broche": "SCL",
+          "statut": "conditionnel"
+        },
+        {
+          "repere": "R11",
+          "broche": "1",
+          "statut": "conditionnel"
+        }
+      ]
+    },
+    "FAN_PWM": {
+      "tension": "0/3,3 V",
+      "bornes": [
+        {
+          "repere": "U1",
+          "broche": "P1.9",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R5",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "Q4_GATE": {
+      "tension": "0/~3,3 V",
+      "bornes": [
+        {
+          "repere": "Q4",
+          "broche": "1",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R5",
+          "broche": "2",
+          "statut": "prévu"
+        },
+        {
+          "repere": "R6",
+          "broche": "1",
+          "statut": "prévu"
+        }
+      ]
+    },
+    "FAN_NEG": {
+      "tension": "commuté côté bas",
+      "bornes": [
+        {
+          "repere": "M3",
+          "broche": "negatif",
+          "statut": "prévu"
+        },
+        {
+          "repere": "Q4",
+          "broche": "3",
+          "statut": "prévu"
+        },
+        {
+          "repere": "D2",
+          "broche": "A",
+          "statut": "prévu"
+        }
+      ]
+    }
+  },
+  "hors_faisceau": [
+    {
+      "repere": "M1",
+      "broche": "USB-C intégré",
+      "nom": "port de la carte M1",
+      "statut": "réservé",
+      "note": "Ne pas utiliser simultanément avec J1 avant validation"
+    },
+    {
+      "repere": "M2",
+      "broche": "Autres",
+      "nom": "EN ou autre si présent",
+      "statut": "à identifier",
+      "note": "SKU et brochage à relever"
+    },
+    {
+      "repere": "U1",
+      "broche": "Bouton BOOT",
+      "nom": "BOOTSEL",
+      "statut": "réservé",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "Bouton RESET",
+      "nom": "RUN / reset",
+      "statut": "réservé",
+      "note": "Peut déclencher une coupure GP2"
+    },
+    {
+      "repere": "U1",
+      "broche": "Interne GP16",
+      "nom": "GP16",
+      "statut": "réservé",
+      "note": "Affecté à la LED embarquée"
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.11",
+      "nom": "GP10",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.12",
+      "nom": "GP11",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.13",
+      "nom": "GP12",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.14",
+      "nom": "GP13",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.15",
+      "nom": "GP14",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.16",
+      "nom": "GP15",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.17",
+      "nom": "GP26",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.18",
+      "nom": "GP27",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.19",
+      "nom": "GP28",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P1.20",
+      "nom": "GP29",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P2.1",
+      "nom": "GP17",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P2.2",
+      "nom": "GP18",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P2.3",
+      "nom": "GP19",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P2.4",
+      "nom": "GP20",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P2.5",
+      "nom": "GP21",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P3.1",
+      "nom": "GP22",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P3.2",
+      "nom": "GP23",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P3.3",
+      "nom": "GP24",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P3.4",
+      "nom": "GP25",
+      "statut": "disponible",
+      "note": ""
+    },
+    {
+      "repere": "U1",
+      "broche": "P3.5",
+      "nom": "GND",
+      "statut": "alternative",
+      "note": "GND interne de la carte ; second pad hors faisceau"
+    },
+    {
+      "repere": "U1",
+      "broche": "SWD",
+      "nom": "SWDIO / SWCLK",
+      "statut": "à identifier",
+      "note": "Aucun connecteur SWD désigné dans le faisceau"
+    },
+    {
+      "repere": "U1",
+      "broche": "USB-C embarqué",
+      "nom": "VBUS/D+/D−",
+      "statut": "réservé",
+      "note": "VBUS lié à P1.23"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.1",
+      "nom": "3V3",
+      "statut": "réservé",
+      "note": "Rail du Pi distinct de 3V3_SYS"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.3",
+      "nom": "GPIO2",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.5",
+      "nom": "GPIO3",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.7",
+      "nom": "GPIO4",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.9",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.12",
+      "nom": "GPIO18",
+      "statut": "hors faisceau",
+      "note": "Bouton historique ; service historique masqué"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.13",
+      "nom": "GPIO27",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.14",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.15",
+      "nom": "GPIO22",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.16",
+      "nom": "GPIO23",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.17",
+      "nom": "3V3",
+      "statut": "réservé",
+      "note": "Rail du Pi distinct de 3V3_SYS"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.18",
+      "nom": "GPIO24",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.19",
+      "nom": "GPIO10",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.20",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.21",
+      "nom": "GPIO9",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.22",
+      "nom": "GPIO25",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.23",
+      "nom": "GPIO11",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.24",
+      "nom": "GPIO8",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.25",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.26",
+      "nom": "GPIO7",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.27",
+      "nom": "ID_SD/GPIO0",
+      "statut": "réservé",
+      "note": "Identification HAT"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.28",
+      "nom": "ID_SC/GPIO1",
+      "statut": "réservé",
+      "note": "Identification HAT"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.29",
+      "nom": "GPIO5",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.30",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.31",
+      "nom": "GPIO6",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.32",
+      "nom": "GPIO12",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.33",
+      "nom": "GPIO13",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.34",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.35",
+      "nom": "GPIO19",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.36",
+      "nom": "GPIO16",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.37",
+      "nom": "GPIO26",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.38",
+      "nom": "GPIO20",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.39",
+      "nom": "GND",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "J8.40",
+      "nom": "GPIO21",
+      "statut": "hors faisceau",
+      "note": "Occupation PiKVM à vérifier avant réemploi"
+    },
+    {
+      "repere": "U2",
+      "broche": "Micro-USB OTG",
+      "nom": "connecteur intégré",
+      "statut": "réservé",
+      "note": "Éviter de brancher simultanément avec J1"
+    },
+    {
+      "repere": "U2",
+      "broche": "Micro-USB PWR IN",
+      "nom": "connecteur intégré",
+      "statut": "réservé",
+      "note": "Risque de réalimentation du rail 5 V"
+    },
+    {
+      "repere": "U2",
+      "broche": "OTG",
+      "nom": "ID USB",
+      "statut": "réservé",
+      "note": "Pad X 39,90 / Y 7,42 mm ; aucun raccordement à J1"
+    },
+    {
+      "repere": "U2",
+      "broche": "RUN",
+      "nom": "RUN",
+      "statut": "réservé",
+      "note": "Hors faisceau"
+    },
+    {
+      "repere": "U4",
+      "broche": "Autres",
+      "nom": "ALRT / QST / RESET selon SKU",
+      "statut": "à identifier",
+      "note": "Hors faisceau"
+    },
+    {
+      "repere": "J1",
+      "broche": "A2",
+      "nom": "SuperSpeed A2",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "A3",
+      "nom": "SuperSpeed A3",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "A8",
+      "nom": "SBU1",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "A10",
+      "nom": "SuperSpeed A10",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "A11",
+      "nom": "SuperSpeed A11",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "B2",
+      "nom": "SuperSpeed B2",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "B3",
+      "nom": "SuperSpeed B3",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "B8",
+      "nom": "SBU2",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "B10",
+      "nom": "SuperSpeed B10",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "B11",
+      "nom": "SuperSpeed B11",
+      "statut": "non connecté",
+      "note": "Contact éventuellement absent sur une embase USB 2.0"
+    },
+    {
+      "repere": "J1",
+      "broche": "blindage",
+      "nom": "coque",
+      "statut": "à décider",
+      "note": "Continuité avec GND et méthode d’implantation à vérifier"
+    },
+    {
+      "repere": "J2",
+      "broche": "Fixations",
+      "nom": "pattes de fixation",
+      "statut": "à identifier",
+      "note": "Continuité et empreinte à vérifier"
+    }
+  ]
+}

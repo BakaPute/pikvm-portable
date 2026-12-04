@@ -21,7 +21,7 @@ Le miroir OLED révision C, les sous-menus QR, Wi-Fi/hotspot, le navigateur de d
 
 ## Câblage et arrêt
 
-Voir le [schéma fonctionnel révision C](rp2040-schema-rev-c.md).
+Voir le [dossier matériel de référence révision C](materiel/revision-c/README.md) pour les PDF originaux, la BOM et la netlist. Le [schéma fonctionnel](rp2040-schema-rev-c.md) reste une vue d’ensemble.
 
 | RP2040 | Utilisation |
 |---|---|

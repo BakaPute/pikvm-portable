@@ -33,3 +33,8 @@ scripts/pikvm-maintenance-command text eol=lf
 
 # Bundled OLED fonts are byte-stable binary assets.
 assets/fonts/*.ttf binary
+
+# Linux entry points and byte-exact source schematics for revision C.
+rp2040/pi/check-rp2040-profile text eol=lf
+rp2040/pi/config.txt.example text eol=lf
+docs/materiel/revision-c/sources/*.pdf binary

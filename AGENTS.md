@@ -18,6 +18,10 @@ Le dépôt de référence est https://github.com/BakaPute/pikvm-portable. La bra
 - Éviter toute réécriture de la branche distante. Un force push exige une autorisation explicite. Garder `main` hors de la synchronisation et de toute fusion automatique.
 - Identifier les firmwares, schémas et fonctionnalités expérimentaux comme tels. Le déploiement sur le PiKVM de production exige une autorisation distincte.
 
+## Référence matérielle révision C
+
+Consulter le [dossier matériel de référence](docs/materiel/revision-c/README.md) avant de modifier le faisceau, les GPIO ou un réglage électrique. Conserver les PDF originaux tels quels et signaler les écarts entre les plans, la netlist et les composants reçus. Documenter séparément les résultats de banc.
+
 ## Artefacts RP2040
 
 Versionner dans `rp2040/artifacts/` les petits UF2 du dernier jalon documenté, avec `SHA256SUMS`. Vérifier chaque empreinte et documenter le profil, la version du SDK et les options de construction. L’historique Git conserve les jalons précédents. Garder les fichiers intermédiaires de compilation et les images de test hors de Git. Si la taille ou le nombre des binaires augmente sensiblement, utiliser un stockage d’artefacts sur GitHub après accord pour toute publication de version, en gardant les sources, les options et les empreintes dans Git.

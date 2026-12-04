@@ -14,7 +14,7 @@ Sur Windows, le Pico SDK 2.2.0, GNU Arm 14.2.Rel1, CMake 3.31.8, Ninja et Python
 | Port série et service | Linux x86-64 Alpine sous QEMU, PTY et MCU simulé. Dialogue, erreurs, déduplication, réglages, perte de liaison, reconnexion et rejet d’une ancienne session. |
 | Autorisations et réglages Web | Tests Python du profil historique, expiration de la télémétrie, politique d’accès et conflit de réglages |
 | Interface Web révision C | Chromium avec Playwright sur la simulation locale Portable OS. Visibilité selon le profil, état du matériel et enregistrement de la luminosité. |
-| Non-régression RC13.2 | 384 tests Python exécutés au total (380 historiques et 4 révision C), dont 19 ignorés, et 23 tests Node réussis sur Windows. |
+| Non-régression RC13.2 | 388 tests Python exécutés sur Windows après l’intégration des schémas (19 ignorés). Les deux tests C hôte ont été recompilés et exécutés. La validation précédente a également exécuté 23 tests Node. |
 | Compatibilité binaire du pont | Compilation Linux ARM 32 bits hard-float et Linux x86-64. |
 
 Reproduire les tests C sur un hôte Linux avec un compilateur C. Sur Windows, Zig avec `zig cc -target x86_64-windows-gnu` peut remplacer `cc` pour les deux premiers exécutables. Le dernier test C demande Linux et un PTY.
@@ -35,6 +35,10 @@ node --test tests/portable-ui.test.mjs
 Le simulateur utilise l’option `--simulate` du pont, un port PTY local et un répertoire temporaire. Cette option enregistre les transitions au journal de simulation sans appeler systemd.
 
 Pour le test navigateur, utiliser les dépendances Playwright de la [CI existante](../.github/workflows/pikvm-share.yml) et lancer `python tests/portable_preview.py --port 8765`. Dans un deuxième terminal, exécuter `node rp2040/tests/web.cjs`. Définir `PORTABLE_BROWSER_PATH` pour utiliser un Chromium installé localement.
+
+## Vérification documentaire du faisceau
+
+Les fichiers PDF, les deux vues de la netlist, la polarité des diodes, les protections d’alimentation et la concordance GPIO sont contrôlés par `python -m unittest discover -s tests -p test_rp2040_hardware_docs.py -v`. Le [plan de validation matérielle](materiel/revision-c/validation.md) précise les mesures à relever sur banc.
 
 ## Banc électrique à réaliser
 
