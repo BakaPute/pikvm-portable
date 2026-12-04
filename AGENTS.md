@@ -1,0 +1,23 @@
+# Consignes de développement PiKVM Portable OS
+
+## Synchronisation GitHub
+
+Le dépôt de référence est https://github.com/BakaPute/pikvm-portable. La branche de développement actuelle est `codex/rp2040-rev-c`. Le propriétaire autorise de façon permanente les commits et leur publication sur cette branche. La synchronisation se fait à chaque étape significative.
+
+1. Vérifier la branche, les URL de lecture et d’écriture de `origin`, l’état local, les modifications et les fichiers non suivis. Actualiser les références distantes avant de publier.
+2. Examiner les fichiers à indexer et exécuter les tests concernés. Consigner ce qui a été exécuté, les échecs et les limites de validation.
+3. Mettre à jour la documentation de la branche avec les versions, l’architecture, l’avancement, les problèmes connus et le travail restant. Distinguer une simulation, un test logiciel et une validation matérielle réelle.
+4. Indexer les fichiers revus et créer un commit au message explicite. Inclure les sources du firmware et du service UART, les configurations, les scripts de compilation, les tests, les schémas disponibles, les procédures d’installation et de retour arrière et les résultats de validation utiles.
+5. Publier sur `origin/codex/rp2040-rev-c` par avance rapide. Utiliser un refspec explicite, par exemple `git push -u origin HEAD:refs/heads/codex/rp2040-rev-c`. Si la branche distante a évolué, examiner et intégrer ses commits avant de retenter la publication.
+6. Comparer les SHA de `git rev-parse HEAD` et de `git ls-remote --heads origin refs/heads/codex/rp2040-rev-c`. Vérifier l’état du dépôt et signaler toute divergence ou modification locale restante.
+
+## Protection des données et limites
+
+- Exclure les mots de passe, clés privées, jetons, identifiants de connexion, paramètres privés, sauvegardes de production et journaux bruts contenant des données confidentielles. Vérifier les fichiers indexés, y compris les configurations, fixtures et résultats de validation.
+- Demander uniquement l’intervention indispensable si l’authentification GitHub bloque la publication. Utiliser un gestionnaire d’identifiants ou une connexion GitHub autorisée. Garder les secrets hors du dépôt, des commandes et des messages.
+- Éviter toute réécriture de la branche distante. Un force push exige une autorisation explicite. Garder `main` hors de la synchronisation et de toute fusion automatique.
+- Identifier les firmwares, schémas et fonctionnalités expérimentaux comme tels. Le déploiement sur le PiKVM de production exige une autorisation distincte.
+
+## Artefacts RP2040
+
+Versionner dans `rp2040/artifacts/` les petits UF2 du dernier jalon documenté, avec `SHA256SUMS`. Vérifier chaque empreinte et documenter le profil, la version du SDK et les options de construction. L’historique Git conserve les jalons précédents. Garder les fichiers intermédiaires de compilation et les images de test hors de Git. Si la taille ou le nombre des binaires augmente sensiblement, utiliser un stockage d’artefacts sur GitHub après accord pour toute publication de version, en gardant les sources, les options et les empreintes dans Git.
