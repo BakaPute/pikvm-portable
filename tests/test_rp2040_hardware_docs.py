@@ -70,6 +70,13 @@ class RevisionCHarnessTests(unittest.TestCase):
                              {"conditionnel"})
         self.assertEqual(self.pins[("M1", "IN-")]["statut"], "conditionnel")
         self.assertFalse(self.pins[("U2", "J8.1")]["net"])
+        for pin in ("VCC", "GND", "QST", "ALT"):
+            self.assertFalse(self.pins[("U4", pin)]["net"], pin)
+        for pin, net in enumerate(("USB_VBUS", "USB_DM", "USB_DP", "GND"), 1):
+            row = self.pins[("J1", f"DAOKAI.{pin}")]
+            self.assertEqual(row["net"], net)
+            self.assertEqual(row["statut"], "alternative à confirmer")
+        self.assertFalse(self.pins[("J1", "DAOKAI.CC")]["net"])
 
     def test_documented_gpio_match_firmware_and_pi_boot(self):
         header = (ROOT / "rp2040/firmware/board.h").read_text(encoding="utf-8")

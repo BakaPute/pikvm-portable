@@ -56,6 +56,8 @@ Repérer les pads USB avec le dessin du fabricant et confirmer la continuité ju
 | Autres contacts SuperSpeed | Hors faisceau ou absents de l’embase USB 2.0 |
 | Coque | Terminaison de blindage à décider selon le breakout et le PCB |
 
+La capture DAOKAI donne une numérotation alternative à quatre pastilles, 1 VBUS, 2 D−, 3 D+, 4 GND. Les deux vues dans la netlist représentent des alternatives. CC n’est pas accessible sur ces quatre pastilles. Distinguer une fiche d’une embase et mesurer les Rd avant le choix de J1. [Relevé des captures](captures.md)
+
 Certains breakouts exposent directement D+ et D− déjà regroupés. Vérifier les deux orientations du câble et la présence des Rd. Prévoir une paire différentielle courte et de géométrie maîtrisée entre J1 et le Pi. Le montage reste à qualifier pour la détection VBUS et le comportement de la sortie D+/D− quand le Pi est éteint. [USB Type-C, USB-IF](https://www.usb.org/sites/default/files/USB%20Type-C%20Spec%20R2.0%20-%20August%202019.pdf)
 
 ## Correspondance des six pages et du logiciel

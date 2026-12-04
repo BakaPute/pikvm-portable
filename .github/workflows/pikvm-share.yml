@@ -11,11 +11,13 @@ jobs:
       matrix:
         python: ['3.11', '3.14']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Install nginx for real configuration validation
@@ -37,11 +39,13 @@ jobs:
   portable-browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Prepare isolated browser test tools (never installed on PiKVM)
@@ -56,14 +60,15 @@ jobs:
           python tests/portable_preview.py --port 8765 > "$RUNNER_TEMP/portable-preview.log" 2>&1 &
           PORTABLE_PREVIEW_PID=$!
           trap 'kill "$PORTABLE_PREVIEW_PID" 2>/dev/null || true' EXIT
-          python -c "import urllib.request,time; time.sleep(1); assert urllib.request.urlopen('http://127.0.0.1:8765/extras/portable-os/').status == 200"
+          python tests/wait-http-fixture.py http://127.0.0.1:8765/extras/portable-os/ "$PORTABLE_PREVIEW_PID" "$RUNNER_TEMP/portable-preview.log"
           node tests/portable-browser.cjs
           node tests/portable-kvm-layout.cjs
           node tests/portable-native-4213.cjs
           node tests/portable-settings.cjs
           node tests/portable-dialogs.cjs
           node tests/portable-transfer.cjs
-          node tests/portable-oled-rc12.cjs
+          for trial in 1 2; do node tests/portable-oled-rc12.cjs; done
+          node rp2040/tests/web.cjs
           node tests/portable-oled-readability.cjs
           node tests/portable-users.cjs
           node tests/portable-permissions-rc132.cjs
@@ -74,19 +79,22 @@ jobs:
           python tests/portable-gateway-preview.py > "$RUNNER_TEMP/portable-gateway.log" 2>&1 &
           PORTABLE_GATEWAY_PID=$!
           trap 'kill "$PORTABLE_GATEWAY_PID" 2>/dev/null || true' EXIT
-          python -c "import urllib.request,time; time.sleep(2); assert urllib.request.urlopen('http://127.0.0.1:8766/login/').status == 200"
+          python tests/wait-http-fixture.py http://127.0.0.1:8766/login/ "$PORTABLE_GATEWAY_PID" "$RUNNER_TEMP/portable-gateway.log"
           node tests/portable-portal-rc132.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: portable-os-ui
           path: |
             private/portable-os-*.png
             ${{ runner.temp }}/portable-preview.log
+            ${{ runner.temp }}/portable-gateway.log
   security-ssh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build disposable SSH validation container
         run: docker build -t pikvm-rc13-ssh-test tests/rc13-ssh
       - name: Test real SSH keys, privilege boundaries, revocation and root recovery
@@ -94,13 +102,16 @@ jobs:
   security-native-auth:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
           repository: pikvm/kvmd
           ref: v4.213
           path: private/native-kvmd
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - run: python -m pip install aiohttp aiofiles passlib pyotp
@@ -108,3 +119,58 @@ jobs:
         env:
           KVMD_SOURCE: ${{ github.workspace }}/private/native-kvmd
         run: python -B tests/rc13-native-auth-integration.py
+  rp2040:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: raspberrypi/pico-sdk
+          ref: a1438dff1d38bd9c65dbd693f0e5db4b9ae91779 # 2.2.0
+          path: private/pico-sdk
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install Pico and host toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Build bench and revision C firmware with the gauge disabled
+        env:
+          PICO_SDK_PATH: ${{ github.workspace }}/private/pico-sdk
+        run: |
+          cmake -S rp2040/firmware -B "$RUNNER_TEMP/rp2040-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DPORTABLE_MAX17048=OFF
+          cmake --build "$RUNNER_TEMP/rp2040-build" --target portable-bench portable-rev-c
+      - name: Test firmware logic, OLED output and UART protocol
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I rp2040/common rp2040/tests/core.c rp2040/common/wire.c rp2040/common/control.c -o "$RUNNER_TEMP/rp2040-core"
+          "$RUNNER_TEMP/rp2040-core"
+          cc -std=c11 -Wall -Wextra -Werror -I rp2040/common -I rp2040/firmware rp2040/tests/oled.c rp2040/firmware/screen.c rp2040/common/wire.c rp2040/common/control.c -o "$RUNNER_TEMP/rp2040-oled"
+          "$RUNNER_TEMP/rp2040-oled"
+      - name: Build Linux UART bridge and exercise a real pseudo-terminal
+        run: |
+          make -C rp2040/pi
+          cc -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -I rp2040/common rp2040/tests/linux_bridge.c rp2040/common/wire.c rp2040/common/control.c -o "$RUNNER_TEMP/rp2040-pty"
+          "$RUNNER_TEMP/rp2040-pty" "$GITHUB_WORKSPACE/rp2040/pi/pikvm-rp2040"
+          sh -n rp2040/pi/check-rp2040-profile
+      - name: Validate GPIO, source PDFs and both views of the netlist
+        run: python -m unittest discover -s tests -p test_rp2040_hardware_docs.py -v
+      - name: Verify published UF2 hashes and record CI build hashes
+        run: |
+          (cd rp2040/artifacts && sha256sum --strict -c SHA256SUMS)
+          cd "$RUNNER_TEMP/rp2040-build"
+          test -s portable-bench.uf2
+          test -s portable-rev-c.uf2
+          sha256sum portable-bench.uf2 portable-rev-c.uf2 | tee SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rp2040-ci-uf2
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/rp2040-build/portable-bench.uf2
+            ${{ runner.temp }}/rp2040-build/portable-rev-c.uf2
+            ${{ runner.temp }}/rp2040-build/SHA256SUMS

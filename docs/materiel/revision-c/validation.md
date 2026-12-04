@@ -44,4 +44,6 @@ Un reset, une chute de tension ou une programmation du RP2040 peut relâcher GP2
 | F · Repos | KVM arrêté et rails stabilisés, mesurer le courant côté cellule (gamme µA adaptée), puis comparer sans U4, sans câble et avec l’hôte connecté. Mesurer séparément le courant VBUS. Confirmer l’absence de tension parasite sur 5V_SYS, 3V3_SYS, SDA/SCL et UART/LIVE. |
 | G · Ventilation | Capturer courant de démarrage et transitoire FAN_NEG, vérifier pleine vitesse, démarrage aux rapports utiles, décrochage et échauffement Q4. Ne fixer le seuil PWM qu’à partir du moteur réellement utilisé. |
 
+Les captures reçues ensuite établissent les inscriptions et certaines valeurs commerciales. La jauge présente des bornes logiques supplémentaires, gardées hors faisceau dans le CSV. L’accessibilité des CC sur les variantes DAOKAI est un point bloquant pour le choix de J1. [Captures et contrôles](captures.md)
+
 **Résultat de cette revue.** Les six pages ont été inspectées visuellement et les connexions rapprochées des affectations du code. Les contrôles de netlist, de fichiers sources et les tests logiciels sont traçables dans le [rapport de tests](../../rp2040-tests.md). Le montage réel, l’autonomie, les limites de courant et la recharge simultanée restent à valider sur banc.

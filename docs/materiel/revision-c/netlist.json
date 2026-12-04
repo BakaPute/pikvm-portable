@@ -171,6 +171,11 @@
           "statut": "selon embase"
         },
         {
+          "repere": "J1",
+          "broche": "DAOKAI.4",
+          "statut": "alternative à confirmer"
+        },
+        {
           "repere": "J2",
           "broche": "C",
           "statut": "prévu"
@@ -369,6 +374,11 @@
           "repere": "J1",
           "broche": "B9",
           "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "DAOKAI.1",
+          "statut": "alternative à confirmer"
         }
       ]
     },
@@ -389,6 +399,11 @@
           "repere": "J1",
           "broche": "B6",
           "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "DAOKAI.3",
+          "statut": "alternative à confirmer"
         }
       ]
     },
@@ -409,6 +424,11 @@
           "repere": "J1",
           "broche": "B7",
           "statut": "selon embase"
+        },
+        {
+          "repere": "J1",
+          "broche": "DAOKAI.2",
+          "statut": "alternative à confirmer"
         }
       ]
     },
@@ -1176,10 +1196,31 @@
     },
     {
       "repere": "U4",
-      "broche": "Autres",
-      "nom": "ALRT / QST / RESET selon SKU",
-      "statut": "à identifier",
-      "note": "Hors faisceau"
+      "broche": "VCC",
+      "nom": "VCC logique présumé",
+      "statut": "hors faisceau",
+      "note": "En haut à droite, verso. Laisser isolé tant que la liaison éventuelle à BAT+ et aux rappels reste inconnue."
+    },
+    {
+      "repere": "U4",
+      "broche": "GND",
+      "nom": "masse logique",
+      "statut": "hors faisceau",
+      "note": "Au milieu à droite, verso. Vérifier la continuité GND/BAT− avant tout deuxième fil de masse."
+    },
+    {
+      "repere": "U4",
+      "broche": "QST",
+      "nom": "Quick-start sur MAX17043",
+      "statut": "hors faisceau",
+      "note": "En bas à gauche, verso. Aucune commande externe prévue. Vérifier le traitement sur le PCB et le SKU avant raccordement."
+    },
+    {
+      "repere": "U4",
+      "broche": "ALT",
+      "nom": "alerte, ALRT sur fiche constructeur",
+      "statut": "hors faisceau",
+      "note": "En bas à droite, verso. Hors faisceau. Vérifier le rappel et son rail."
     },
     {
       "repere": "J1",
@@ -1257,6 +1298,13 @@
       "nom": "coque",
       "statut": "à décider",
       "note": "Continuité avec GND et méthode d’implantation à vérifier"
+    },
+    {
+      "repere": "J1",
+      "broche": "DAOKAI.CC",
+      "nom": "CC non exposée sur les quatre pastilles",
+      "statut": "à vérifier",
+      "note": "Identifier la fiche ou l’embase réelle et mesurer R1/R2 et leurs liaisons."
     },
     {
       "repere": "J2",

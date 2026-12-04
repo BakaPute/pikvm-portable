@@ -7,21 +7,26 @@ const fs=require('node:fs');
     const url=process.env.PORTABLE_TEST_URL||'http://127.0.0.1:8765/extras/portable-os/';
     const origin=new URL(url).origin;
     if(!['127.0.0.1','localhost'].includes(new URL(url).hostname))throw Error('Local fixture required');
-    const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{channel:'msedge'}:{})});
+    const browser=await chromium.launch({headless:true,...(process.env.PORTABLE_BROWSER_PATH
+        ? {executablePath:process.env.PORTABLE_BROWSER_PATH}
+        : process.platform==='win32'?{channel:'msedge'}:{})});
     try{
-        const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];const posts=[];
+        const context=await browser.newContext({viewport:{width:1440,height:1000}});
+        const page=await context.newPage();const errors=[];const posts=[];
         const pixelCache=new Map();
-        page.on('response',async response=>{
+        let received;
+        await page.exposeFunction('__rc12ReadFrames',()=>received);
+        const captureFrame=async response=>{
             if(new URL(response.url()).pathname!=='/extras/portable-os/api/oled'||response.status()!==200)return;
             let f;try{f=(await response.json()).result;}catch{return;} // Navigation may discard a pending response body.
             if(f.pixels)pixelCache.set(f.pixel_id,f.pixels);
             if(pixelCache.size>16)pixelCache.delete(pixelCache.keys().next().value);
             const pixels=pixelCache.get(f.pixel_id);if(!pixels)return;
-            await page.evaluate(({id,pixels})=>{
-                const old=window.__rc12Frames;const frames=old?.id===id?old.frames:[];
-                window.__rc12Frames={id,frames:[...frames.slice(-7),pixels]};
-            },{id:f.context.navigation_id,pixels}).catch(()=>{});
-        });
+            const id=f.context.navigation_id;
+            const frames=received?.id===id?received.frames:[];
+            received={id,frames:[...frames.slice(-7),pixels]};
+        };
+        page.on('response',captureFrame);
         page.on('pageerror',e=>errors.push(e.message));
         page.on('request',r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname);});
         await page.request.post(origin+'/__test/reset',{headers:{'X-Portable-Test':'1'}});
@@ -32,8 +37,8 @@ const fs=require('node:fs');
         await page.locator('#device-oled').click();
         const screen=page.locator('#oled-sidebar .oled-screen');await screen.waitFor();
         await page.locator('#oled-sidebar .oled-status').filter({hasText:'1 avancer'}).waitFor();
-        async function sync(){const f=(await frame()).result;await page.waitForFunction(id=>{
-            const received=window.__rc12Frames;if(received?.id!==id)return false;
+        async function sync(){const f=(await frame()).result;await page.waitForFunction(async id=>{
+            const received=await window.__rc12ReadFrames();if(received?.id!==id)return false;
             const rgba=document.querySelector('#oled-sidebar canvas').getContext('2d').getImageData(0,0,128,64).data;
             return received.frames.some(p=>{
                 const bytes=atob(p);
@@ -70,23 +75,65 @@ const fs=require('node:fs');
         assert.equal(await arm.locator('input').isChecked(),false);
         await screen.click({delay:60});await waitScreen('power');
         assert.equal((await state()).error,null);
+        page.off('response',captureFrame);
         await page.locator('[data-route="settings"]').evaluate(n=>n.click());
-        let previews=0,maxPreviews=0;
-        await page.route('**/api/settings/preview',async route=>{
-            previews++;maxPreviews=Math.max(maxPreviews,previews);
-            try{await new Promise(resolve=>setTimeout(resolve,250));const response=await route.fetch();await route.fulfill({response});}
-            finally{previews--;}
-        });
-        await page.getByRole('navigation',{name:'Catégories des paramètres'}).getByRole('button',{name:'OLED et écrans',exact:true}).click();
-        const preview=page.getByLabel('Page OLED à prévisualiser');await preview.selectOption('menu-menu');await preview.selectOption('menu-iso-info');
+        const headers={'X-Portable-Test':'1'};
+        const fixture=origin+'/__test/oled-preview';
+        const api=page.context().request;
+        const setGate=async action=>assert.ok((await api.post(fixture,{headers,data:{action}})).ok());
+        const getProbe=async()=>await (await api.get(fixture,{headers})).json();
+        async function waitProbe(predicate){
+            for(let attempt=0;attempt<100;attempt++){
+                const sample=await getProbe();
+                if(predicate(sample))return sample;
+                await new Promise(resolve=>setTimeout(resolve,50));
+            }
+            assert.fail('OLED preview fixture did not reach the expected state');
+        }
+        const category=page.getByRole('navigation',{name:'Catégories des paramètres'})
+            .getByRole('button',{name:'OLED et écrans',exact:true});
+        const preview=page.getByLabel('Page OLED à prévisualiser');
+        await setGate('hold');
+        try {
+            await category.click();
+            await waitProbe(s=>s.active===1);
+            await preview.selectOption('menu-menu');
+            await preview.selectOption('menu-iso-info');
+        } finally {
+            await setGate('release');
+        }
         await page.getByText('Menu natif avec données d’exemple ; aucune action exécutée.',{exact:true}).waitFor();
-        assert.equal(maxPreviews,1,'Slow preview requests must drain before the latest draft starts');
+        const sample=await waitProbe(s=>s.active===0 && s.pages.at(-1)==='menu-iso-info');
+        assert.equal(sample.maximum,1,'Slow previews must drain before the latest draft starts');
+        assert.ok(!sample.pages.includes('menu-menu'),'Intermediate draft is superseded');
+
         await page.locator('[data-setting="oled_style"]').selectOption('compact');
         await page.getByRole('button',{name:'Appliquer',exact:true}).click();
-        await page.getByText('Préférences validées et enregistrées.',{exact:true}).waitFor();await page.reload();
-        await page.getByRole('navigation',{name:'Catégories des paramètres'}).getByRole('button',{name:'OLED et écrans',exact:true}).click();
+        await page.getByText('Préférences validées et enregistrées.',{exact:true}).waitFor();
+        await waitProbe(s=>s.active===0);
+        await setGate('hold');
+        try {
+            const started=(await getProbe()).pages.length;
+            await preview.selectOption('menu-power');
+            await waitProbe(s=>s.active===1 && s.pages.length>started && s.pages.at(-1)==='menu-power');
+            await page.reload();
+        } finally {
+            await setGate('release');
+        }
+        await waitProbe(s=>s.active===0);
+        await category.click();
         assert.equal(await page.locator('[data-setting="oled_style"]').inputValue(),'compact');
         fs.mkdirSync('private',{recursive:true});await page.screenshot({path:'private/portable-os-rc12-oled-settings.png',fullPage:true});
+        await waitProbe(s=>s.active===0);
+        await setGate('hold');
+        try {
+            await preview.selectOption('menu-menu');
+            await waitProbe(s=>s.active===1 && s.pages.at(-1)==='menu-menu');
+            await page.close();
+        } finally {
+            await setGate('release');
+        }
+        await waitProbe(s=>s.active===0);
         assert.deepEqual(errors,[]);assert.ok(!posts.some(p=>p.includes('/api/msd/')||p.includes('/api/hid/')||p.includes('mode/usb')));
         console.log('RC12 OLED browser passed: exact pixels, single/double/back, nested synthetic ISO, readonly mount/eject confirmation, power cancellation, preview and persistence.');
     }finally{await closeBrowser(browser);}

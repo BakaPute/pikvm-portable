@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import hashlib
 import time
+import threading
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -27,6 +28,38 @@ UPLOADS = {}
 OLED_PAGE = -1
 OLED_HOLDS = {}
 OLED_RC12 = None
+OLED_RENDER_MODE = 'normal'
+
+
+class PreviewProbe:
+    """Hold real localhost responses while the browser edits or navigates."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.gate = threading.Event()
+        self.gate.set()
+        self.active = self.maximum = 0
+        self.pages = []
+
+    def snapshot(self):
+        with self.lock:
+            return {"active": self.active, "maximum": self.maximum, "pages": self.pages.copy()}
+
+    def render(self, data):
+        with self.lock:
+            self.active += 1
+            self.maximum = max(self.maximum, self.active)
+            self.pages.append(data.get("page"))
+        try:
+            if not self.gate.wait(15):
+                raise TimeoutError("The OLED browser test did not release its preview")
+            return SETTINGS.preview(data)
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+PREVIEW_PROBE = None
 
 
 def oled_frame():
@@ -60,6 +93,8 @@ class Preview(SimpleHTTPRequestHandler):
             except SecurityError as error:return self.reply({'ok':False,'error':str(error)},error.status)
         if url.path=='/__test/oled-rc12' and OLED_RC12 is not None:
             with OLED_RC12.lock:return self.reply({'screen':OLED_RC12.navigation.screen,'calls':OLED_RC12.backend.calls,'error':OLED_RC12.last_error})
+        if url.path == '/__test/oled-preview' and self.headers.get('X-Portable-Test') == '1' and PREVIEW_PROBE:
+            return self.reply(PREVIEW_PROBE.snapshot())
         settings_reads={'settings':SETTINGS.describe,'settings/current':SETTINGS.configuration.read,
                         'settings/export':SETTINGS.export,'idle':SETTINGS.diagnostic,
                         'report':lambda:{'fixture':True,'settings':SETTINGS.export()},
@@ -83,7 +118,15 @@ class Preview(SimpleHTTPRequestHandler):
         if url.path == '/api/auth/check':
             return self.reply({'ok': True, 'result': {}})
         if url.path == '/extras/portable-os/api/oled':
-            frame=oled_frame()
+            mode = OLED_RENDER_MODE
+            if mode in ('missing', 'offline'):
+                message = 'Frame absente ou périmée' if mode == 'missing' else 'Service OLED indisponible.'
+                return self.reply({'ok': False, 'error': message}, 503)
+            frame = oled_frame()
+            if mode == 'unstable':
+                frame.update(button_available=False, source='menu', controller={'ready': True, 'poll_age_ms': 3000})
+            elif mode == 'connected':
+                frame['physical'] = 'connected'
             if parse_qs(url.query).get('pixels_id',[None])[0]==frame['pixel_id']:
                 frame.pop('pixels');frame['pixels_unchanged']=True
             return self.reply({'ok': True, 'result': frame})
@@ -123,7 +166,7 @@ class Preview(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        global MODE, OLED_PAGE, OLED_RC12
+        global MODE, OLED_PAGE, OLED_RC12, OLED_RENDER_MODE, PREVIEW_PROBE
         url = urlsplit(self.path)
         config_action=url.path.removeprefix('/extras/portable-os/api/')
         if config_action.startswith('security/'):
@@ -139,7 +182,13 @@ class Preview(SimpleHTTPRequestHandler):
                 if config_action=='settings/apply':result=SETTINGS.apply(data)
                 elif config_action=='settings/reset':result=SETTINGS.apply(data,reset=True)
                 elif config_action=='settings/import':result=SETTINGS.import_config(data)
-                elif config_action=='settings/preview':result=SETTINGS.preview(data)
+                elif config_action == 'settings/preview':
+                    result = PREVIEW_PROBE.render(data) if PREVIEW_PROBE else SETTINGS.preview(data)
+                    try:
+                        return self.reply({'ok': True, 'result': result})
+                    except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                        # A real page reload or close may abandon this HTTP response.
+                        return
                 elif config_action=='activity':result=SETTINGS.activity(data)
                 else:result=SETTINGS.diagnostic(data)
                 return self.reply({'ok':True,'result':result})
@@ -147,12 +196,33 @@ class Preview(SimpleHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get('Content-Length', 0)))
         if url.path == '/__test/reset' and self.headers.get('X-Portable-Test') == '1':
             if OLED_RC12 is not None:OLED_RC12.close();OLED_RC12=None
+            if PREVIEW_PROBE:
+                PREVIEW_PROBE.gate.set()
+                PREVIEW_PROBE = None
             MODE = 'detached'
             OLED_PAGE = -1
+            OLED_RENDER_MODE = 'normal'
             OLED_HOLDS.clear()
             FILES.clear(); FILES['welcome.txt'] = b'Portable OS local test fixture'; UPLOADS.clear()
             return self.reply({'ok': True})
         data = json.loads(raw or b'{}') if self.headers.get('Content-Type') != 'application/octet-stream' else {}
+        if url.path == '/__test/oled-render' and self.headers.get('X-Portable-Test') == '1':
+            mode = data.get('mode')
+            if mode not in ('normal', 'unstable', 'missing', 'connected', 'offline'):
+                return self.reply({'ok': False}, 400)
+            OLED_RENDER_MODE = mode
+            return self.reply({'ok': True})
+        if url.path == '/__test/oled-preview' and self.headers.get('X-Portable-Test') == '1':
+            action = data.get('action')
+            if action == 'hold':
+                if PREVIEW_PROBE is None:
+                    PREVIEW_PROBE = PreviewProbe()
+                PREVIEW_PROBE.gate.clear()
+            elif action == 'release' and PREVIEW_PROBE:
+                PREVIEW_PROBE.gate.set()
+            else:
+                return self.reply({'ok': False}, 400)
+            return self.reply({'ok': True})
         if url.path=='/__test/oled-rc12' and self.headers.get('X-Portable-Test')=='1':
             from oled_browser_fixture import Fixture
             if OLED_RC12 is not None:OLED_RC12.close()

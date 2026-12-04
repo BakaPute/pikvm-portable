@@ -6,7 +6,7 @@ Candidate Portable OS : [RC13.2 — permissions, portail utilisateurs et mémoir
 Les tests automatiques utilisent des images synthétiques ; suivre le précontrôle
 et la procédure de sauvegarde avant toute installation sur le Pi.
 
-La branche révision C documente le profil expérimental [Pi Zero 2 W + RP2040](docs/rp2040-rev-c.md). Le [dossier matériel](docs/materiel/revision-c/README.md) réunit les plans PDF originaux, la BOM, le faisceau et les essais à réaliser avant le PCB.
+La branche révision C documente le profil expérimental [Pi Zero 2 W + RP2040](docs/rp2040-rev-c.md). Le [dossier matériel](docs/materiel/revision-c/README.md) réunit les PDF originaux, les captures commerciales, la BOM et le faisceau. La [CI RP2040](docs/rp2040-tests.md#ci-github-et-historique) compile les deux profils et vérifie le protocole, le pont Linux et la cohérence du câblage.
 
 L'objectif est de disposer d'un PiKVM autonome sur batterie avec :
 

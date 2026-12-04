@@ -10,6 +10,8 @@ Le dépôt de référence est https://github.com/BakaPute/pikvm-portable. La bra
 4. Indexer les fichiers revus et créer un commit au message explicite. Inclure les sources du firmware et du service UART, les configurations, les scripts de compilation, les tests, les schémas disponibles, les procédures d’installation et de retour arrière et les résultats de validation utiles.
 5. Publier sur `origin/codex/rp2040-rev-c` par avance rapide. Utiliser un refspec explicite, par exemple `git push -u origin HEAD:refs/heads/codex/rp2040-rev-c`. Si la branche distante a évolué, examiner et intégrer ses commits avant de retenter la publication.
 6. Comparer les SHA de `git rev-parse HEAD` et de `git ls-remote --heads origin refs/heads/codex/rp2040-rev-c`. Vérifier l’état du dépôt et signaler toute divergence ou modification locale restante.
+7. Ouvrir les workflows GitHub du SHA publié, attendre leur conclusion et relever les liens et résultats. Un push réussi confirme le transfert du commit.
+8. Pour chaque nouvel échec, lire les journaux du job concerné, corriger la cause et répéter les tests locaux, la publication et la vérification des workflows. Signaler un blocage externe avec son motif et le lien du run.
 
 ## Protection des données et limites
 

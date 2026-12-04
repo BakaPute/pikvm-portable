@@ -9,7 +9,8 @@ const path = require('node:path');
     const url = process.env.PORTABLE_TEST_URL || 'http://127.0.0.1:8765/extras/portable-os/';
     if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('Browser mutations are restricted to the local simulated fixture.');
     const options = {headless: true};
-    if (process.platform === 'win32') options.channel = 'msedge';
+    if (process.env.PORTABLE_BROWSER_PATH) options.executablePath = process.env.PORTABLE_BROWSER_PATH;
+    else if (process.platform === 'win32') options.channel = 'msedge';
     const browser = await chromium.launch(options);
     try {
         const page = await browser.newPage({viewport: {width: 1440, height: 1060}});
@@ -52,14 +53,11 @@ const path = require('node:path');
                 }
             }).observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
         });
+        const setOledRenderMode=async mode=>assert.ok((await page.request.post(new URL('/__test/oled-render',url).href,{
+            headers:{'X-Portable-Test':'1'},data:{mode}
+        })).ok());
         for(const duration of [2100,3100,5100]){
-            const missing=duration===3100;
-            if(missing)await page.route(/\/api\/oled(?:\?.*)?$/,route=>route.fulfill({status:503,contentType:'application/json',body:'{"ok":false,"error":"Frame absente ou périmée"}'}));
-            else await page.route(/\/api\/oled(?:\?.*)?$/,async route=>{
-                const response=await route.fetch();const data=await response.json();data.result.button_available=false;
-                data.result.source='menu';data.result.controller={ready:true,poll_age_ms:3000};
-                await route.fulfill({response,json:data});
-            });
+            await setOledRenderMode(duration===3100?'missing':'unstable');
             const readsBeforeHold=oledReads.length,cancels=oledPresses.filter(x=>x.action==='cancel').length;
             await oledScreen.hover();await page.mouse.down();await page.waitForTimeout(duration);
             assert.equal(await oledScreen.getAttribute('aria-pressed'),'true','Frames and render heartbeat changes must not interrupt capture');
@@ -70,7 +68,7 @@ const path = require('node:path');
             const stopped=page.waitForResponse(response=>response.url().endsWith('/api/oled/button')&&response.request().postDataJSON().action==='stop');
             await page.mouse.up();assert.ok((await(await stopped).json()).result.duration>=duration/1000-.05);
             assert.ok(oledReads.length-readsBeforeHold>=2);
-            await page.unrouteAll({behavior:'wait'});await page.waitForTimeout(250);
+            await setOledRenderMode('normal');await page.waitForTimeout(250);
         }
         assert.deepEqual(await page.evaluate(()=>window.oledAudit),{replacements:0,disabled:0});
         assert.ok(oledReads.some(url=>url.includes('?pixels_id=')),'RC7 must request conditional pixels');
@@ -82,17 +80,17 @@ const path = require('node:path');
         await page.keyboard.press('Escape');await page.keyboard.up('Space');
         await page.waitForFunction(()=>document.querySelector('#oled-sidebar .oled-screen').getAttribute('aria-pressed')==='false');
         assert.ok(oledPresses.some(data=>data.action==='cancel'),'Escape must cancel instead of releasing a long action');
-        await page.route(/\/api\/oled(?:\?.*)?$/,async route=>{const response=await route.fetch();const data=await response.json();data.result.physical='connected';await route.fulfill({response,json:data});});
+        await setOledRenderMode('connected');
         await oled.getByText('OLED physique connecté',{exact:false}).waitFor();
         assert.equal(await oled.locator('canvas').evaluate(node=>node.toDataURL()),pixelsAfter);
-        await page.unrouteAll({behavior:'wait'});await oled.getByText('Mode virtuel',{exact:false}).waitFor();
+        await setOledRenderMode('normal');await oled.getByText('Mode virtuel',{exact:false}).waitFor();
         await page.screenshot({path:path.join(output,'portable-os-oled.png'),fullPage:true});
-        await page.route(/\/api\/oled(?:\?.*)?$/,route=>route.fulfill({status:503,contentType:'application/json',body:'{"ok":false,"error":"Service OLED indisponible."}'}));
+        await setOledRenderMode('offline');
         await oled.getByText('Image conservée · actualisation en attente',{exact:true}).waitFor();
         assert.equal(await oledScreen.isDisabled(),false);
         await card.click();const readsAtClose=oledReads.length;await page.waitForTimeout(600);
         assert.equal(oledReads.length,readsAtClose,'Collapsing stops polling');
-        await page.unrouteAll({behavior:'wait'});
+        await setOledRenderMode('normal');
         await page.screenshot({path: path.join(output, 'portable-os-desktop.png'), fullPage: true, animations: 'disabled'});
         const idle = () => page.waitForFunction(() => document.body.getAttribute('aria-busy') === 'false');
         const navigate = async id => {

@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
+const {closeBrowser} = require('../../tests/browser-cleanup.cjs');
 
 async function main() {
     const url = new URL(process.env.PORTABLE_TEST_URL || 'http://127.0.0.1:8765/extras/portable-os/');
@@ -25,7 +26,9 @@ async function main() {
         await page.goto(url.href + '#settings');
         const navigation = page.getByRole('navigation', {name:'Catégories des paramètres'});
         const hardware = page.getByRole('heading', {name:'Matériel révision C'});
+        const historical = page.waitForResponse(response => response.url().endsWith('/api/settings/rp2040') && response.ok());
         await navigation.getByRole('button', {name:/bouton/i}).click();
+        assert.equal((await (await historical).json()).result.profile, 'historical');
         await page.getByText('Protections matérielles conservées').waitFor();
         assert.equal(await hardware.count(), 0);
 
@@ -44,7 +47,7 @@ async function main() {
         assert.deepEqual(errors, []);
         console.log('Web: historique, télémétrie révision C et synchronisation des réglages OK');
     } finally {
-        await browser.close();
+        await closeBrowser(browser);
     }
 }
 

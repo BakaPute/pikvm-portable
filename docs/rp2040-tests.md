@@ -36,6 +36,20 @@ Le simulateur utilise l’option `--simulate` du pont, un port PTY local et un r
 
 Pour le test navigateur, utiliser les dépendances Playwright de la [CI existante](../.github/workflows/pikvm-share.yml) et lancer `python tests/portable_preview.py --port 8765`. Dans un deuxième terminal, exécuter `node rp2040/tests/web.cjs`. Définir `PORTABLE_BROWSER_PATH` pour utiliser un Chromium installé localement.
 
+## CI GitHub et historique
+
+Le [workflow PIKVM-SHARE checks](https://github.com/BakaPute/pikvm-portable/actions/workflows/pikvm-share.yml) conserve les jobs historiques d’intégration navigateur, SSH, authentification KVMD et validation SHARE. Les quatre actions officielles sont épinglées à des versions à runtime Node.js 24. Le Node.js 22 installé par setup-node continue de servir aux scripts JavaScript du projet.
+
+Le job RP2040 compile `portable-bench` et `portable-rev-c` avec Pico SDK 2.2.0 et la jauge désactivée. Il exécute les tests C du cœur et de l’OLED, les échanges UART avec le pont Linux sur un PTY et les contrôles du faisceau. Les SHA-256 des UF2 versionnés sont vérifiés dans leur répertoire. Les deux UF2 construits par le runner sont archivés avec leur propre manifeste, car le compilateur du runner peut produire des binaires différents des builds Windows. Le job navigateur couvre aussi le panneau de configuration révision C.
+
+| Runs historiques | Constat et vérification actuelle |
+|---|---|
+| [#38](https://github.com/BakaPute/pikvm-portable/actions/runs/47303624132) et [#39](https://github.com/BakaPute/pikvm-portable/actions/runs/47307802611) | Le #38 annonce la réussite du test OLED puis échoue dans `route.fulfill` lors de la fin de vie des requêtes. Le même fichier passe au #39. Le serveur de simulation local retarde désormais lui-même une vraie réponse HTTP. Le test vérifie l’enchaînement des brouillons et recharge puis ferme la page pendant une requête bloquée. |
+| [#30](https://github.com/BakaPute/pikvm-portable/actions/runs/42028647063) et [#26](https://github.com/BakaPute/pikvm-portable/actions/runs/42001118139) | `route.fetch` après fermeture dans le test OLED et `route.fulfill` dans le test navigateur général. Les états OLED de ce dernier sont maintenant fournis par la fixture HTTP, avec les mêmes vérifications fonctionnelles. |
+| [#31](https://github.com/BakaPute/pikvm-portable/actions/runs/42034397985) et [#32](https://github.com/BakaPute/pikvm-portable/actions/runs/42034630776) | Refus de connexion de la fixture navigateur au démarrage et diagnostic sudo non concluant dans l’ancien test SSH. La CI attend une réponse HTTP au lieu d’un délai fixe. Les contrôles SSH restent actifs. |
+| [#29](https://github.com/BakaPute/pikvm-portable/actions/runs/42018292099), [#26](https://github.com/BakaPute/pikvm-portable/actions/runs/42001118139), [#20](https://github.com/BakaPute/pikvm-portable/actions/runs/41856374303) et [#18](https://github.com/BakaPute/pikvm-portable/actions/runs/41824282735) | Anciens problèmes de répertoires de test, de fichiers SSH système, de restauration des préférences ou d’aperçu. Les scénarios restent exécutés par la suite actuelle. |
+| [#22](https://github.com/BakaPute/pikvm-portable/actions/runs/41857724924), [#21](https://github.com/BakaPute/pikvm-portable/actions/runs/41856787587) et [#13](https://github.com/BakaPute/pikvm-portable/actions/runs/41605012283) | Anciens délais de synchronisation des pixels et vérifications asynchrones du relâchement KVM. Le test OLED compare toujours les pixels et le navigateur général vérifie toujours la libération de la capture. |
+
 ## Vérification documentaire du faisceau
 
 Les fichiers PDF, les deux vues de la netlist, la polarité des diodes, les protections d’alimentation et la concordance GPIO sont contrôlés par `python -m unittest discover -s tests -p test_rp2040_hardware_docs.py -v`. Le [plan de validation matérielle](materiel/revision-c/validation.md) précise les mesures à relever sur banc.

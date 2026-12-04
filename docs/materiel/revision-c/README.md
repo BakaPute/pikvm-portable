@@ -6,6 +6,7 @@
 |---|---|
 | [Plan complet en quatre feuilles](sources/schema-revision-c-composants-peripheriques.pdf) | Faisceau couleur et noir et blanc, résistances, nomenclature, séquences et conditions de raccordement |
 | [Plan simplifié en deux feuilles](sources/schema-simplifie-sombre-revision-c.pdf) | Démarrage, maintien et ventilateur |
+| [Captures commerciales et brochages](captures.md) | Sept captures, identification du lot, passifs visibles et limites par module |
 | [BOM et fiches techniques](bom.md) | Familles identifiées, valeurs déclarées, caractéristiques constructeur et références physiques à relever |
 | [Faisceau et GPIO](faisceau.md) | Affectations physiques, renvois dans les plans et rapprochement avec le firmware et le service UART |
 | [Connexions CSV](connexions.csv) | Vue composant par composant, y compris les contacts réservés ou hors faisceau |
@@ -16,9 +17,9 @@ Les PDF sont des copies octet pour octet des fichiers fournis. Le plan complet p
 
 ## Photos et identification
 
-Les PDF n’embarquent aucune photo et aucun fichier photo ne faisait partie des pièces jointes reçues. Le plan cite une carte M1 USB-C « 1 A », un M2 bleu et un U4 rouge. Ces descriptions permettent de repérer les modules dans le projet. Elles ne suffisent pas à confirmer leurs fabricants, leurs puces, leurs empreintes ou leurs courants admissibles.
+Les PDF d’origine n’embarquent aucune photo. Les sept captures commerciales reçues ensuite sont archivées dans [captures](captures) et commentées dans [le relevé des modules](captures.md). Elles identifient les offres commerciales et certains marquages. Les variantes physiques et les caractéristiques absentes restent à vérifier sur les pièces.
 
-Pour compléter l’identification, les vues utiles sont les deux faces de M1, M2, U3, U4, J1 et J2 avec inscriptions lisibles, un gros plan des MOSFET et diodes, l’étiquette de l’accu et celle du ventilateur. Une règle visible sur les modules permettra de relever dimensions, entraxes et encombrement. Les numéros de lot ou codes d’identification personnels peuvent être masqués dans les fichiers destinés au dépôt public.
+Pour confirmer les références du lot physique, les vues utiles sont les deux faces de M1, M2, U3, U4, J1 et J2 avec inscriptions lisibles, un gros plan des MOSFET et diodes, l’étiquette de l’accu et celle du ventilateur. Une règle visible sur les modules permettra de relever dimensions, entraxes et encombrement. Les numéros de lot ou codes d’identification personnels peuvent être masqués dans les fichiers destinés au dépôt public.
 
 ## Utilisation pour le PCB
 
