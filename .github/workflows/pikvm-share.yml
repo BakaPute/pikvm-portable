@@ -23,6 +23,7 @@ jobs:
       - name: Install nginx for real configuration validation
         run: sudo apt-get update && sudo apt-get install -y nginx
       - run: python -m pip install Pillow aiohttp
+      - run: python -m pip install qrcode==8.2
       - run: python -m unittest discover -s tests -v
         env:
           NGINX_BINARY: /usr/sbin/nginx
@@ -167,7 +168,10 @@ jobs:
       - name: Test V3.4 on a private PTY with simulated power and storage
         run: |
           make -C rp2040/pi pikvm-v34
-          timeout 110 python -u rp2040/tests/v34_pty.py
+          cc -D_GNU_SOURCE -std=c11 -O2 -Wall -Wextra -Werror -I rp2040/common \
+            rp2040/pi/v34.c rp2040/pi/telemetry.c rp2040/common/wire.c rp2040/tests/v34_short_io.c \
+            -Wl,--wrap=read,--wrap=write -o "$RUNNER_TEMP/pikvm-v34-short-io"
+          V34_BINARY="$RUNNER_TEMP/pikvm-v34-short-io" timeout 110 python -u rp2040/tests/v34_pty.py
       - name: Validate GPIO, source PDFs and both views of the netlist
         run: python -m unittest discover -s tests -p test_rp2040_hardware_docs.py -v
       - name: Verify published UF2 hashes and record CI build hashes

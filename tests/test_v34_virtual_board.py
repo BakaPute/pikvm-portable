@@ -157,6 +157,20 @@ class VirtualBoard(unittest.TestCase):
             self.assertEqual((b.flash/"next32.py").exists(), end == 1950)
             self.assertFalse(b.cut)
 
+    def test_bad_transfer_keeps_current_payload(self):
+        payload = b"# PIKVM-APP32\npass\n"
+        with tempfile.TemporaryDirectory() as directory:
+            flash = Path(directory)
+            stable = flash / "active32.py"
+            stable.write_bytes(payload)
+            board = Board(flash)
+            board.run([(100, 5, 1), (1800, "BEGIN32", f",{len(payload)},{digest(payload)}"),
+                       (1830, 5, 0), (1900, "DATA32", ",0," + b"x".hex()),
+                       (1950, "END32", ""), (2000, "end", None)])
+            self.assertEqual(stable.read_bytes(), payload)
+            self.assertFalse((flash / "next32.py").exists())
+            self.assertFalse(board.cut)
+
     def test_virtual_hour(self):
         events = [(t, "PING3X", ",0,10,380,210,389,-/READY") for t in range(100, 3600100, 100)]
         board = self.board(events, 3600100)

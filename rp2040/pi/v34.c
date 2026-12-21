@@ -43,9 +43,9 @@ static void publish(void)
 }
 
 /* Serve local readers during the timer and during fragmented UART replies. */
-static bool ready(int fd, Millis until)
+static bool ready(int fd, short events, Millis until)
 {
-    struct pollfd p[] = {{fd, POLLIN, 0}, {server, POLLIN, 0}};
+    struct pollfd p[] = {{fd, events, 0}, {server, POLLIN, 0}};
     for (;;) {
         Millis left = until - now();
         if (left <= 0)
@@ -58,7 +58,7 @@ static bool ready(int fd, Millis until)
         if (p[1].revents & POLLIN)
             publish();
         if (p[0].revents)
-            return (p[0].revents & POLLIN) != 0;
+            return (p[0].revents & events) != 0;
     }
 }
 
@@ -87,6 +87,25 @@ static bool numbers(char *p, int *out, int count)
 }
 
 static unsigned seq;
+static bool write_frame(int fd, const char *tx, size_t length, Millis end)
+{
+    size_t sent = 0;
+    while (sent < length && now() < end) {
+        ssize_t size = write(fd, tx + sent, length - sent);
+        if (size > 0) {
+            sent += (size_t)size;
+        } else if (size < 0 && errno == EINTR) {
+            continue;
+        } else if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) &&
+                   ready(fd, POLLOUT, end)) {
+            continue;
+        } else {
+            return false;
+        }
+    }
+    return sent == length;
+}
+
 static bool ask(int fd, const char *op, const char *args, const char *reply, int *out, int count)
 {
     char tx[128], prefix[40], line[160];
@@ -95,15 +114,19 @@ static bool ask(int fd, const char *op, const char *args, const char *reply, int
         return false;
     snprintf(tx + len, 5, "*%02X\n", sum(tx, len));
     int plen = snprintf(prefix, sizeof(prefix), "%s,%08x", reply, seq);
-    if (write(fd, tx, len + 4) != len + 4)
-        return false;
-    size_t used = 0;
     Millis end = now() + 3000;
-    while (ready(fd, end)) {
+    if (!write_frame(fd, tx, (size_t)len + 4, end)) {
+        fprintf(stderr, "APP32 %s: écriture UART incomplète\n", op);
+        return false;
+    }
+    size_t used = 0;
+    while (ready(fd, POLLIN, end)) {
         unsigned char block[256];
         ssize_t size = read(fd, block, sizeof(block));
+        if (size < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
+            continue;
         if (size <= 0)
-            return false;
+            break;
         for (ssize_t i = 0; i < size; ++i) {
             unsigned char c = block[i];
             if (c != '\n') {
@@ -126,6 +149,7 @@ static bool ask(int fd, const char *op, const char *args, const char *reply, int
                 return true;
         }
     }
+    fprintf(stderr, "APP32 %s: aucune réponse valide avant la fin de la transaction\n", op);
     return false;
 }
 
@@ -222,8 +246,14 @@ static bool session(int fd)
             due = t + 2000;
         }
         snprintf(args, sizeof(args), "%s,%s/%s", resources, ack, hint);
-        if (!ask(fd, "PING3X", args, "PONG3X", v, 9) ||
-            !((v[0] == -1 && v[1] == -1) ||
+        if (!ask(fd, "PING3X", args, "PONG3X", v, 9)) {
+            fresh = 0;
+            g = (Gesture){0};
+            snprintf(args, sizeof(args), "%s,-/%s", resources, observe_only ? "TEST" : "WAIT");
+            if (!ask(fd, "PING3X", args, "PONG3X", v, 9))
+                return false;
+        }
+        if (!((v[0] == -1 && v[1] == -1) ||
               (v[0] >= 2000 && v[0] <= 4350 && v[1] >= 0 && v[1] <= 100)) ||
             v[3] < 0 || (v[4] != 0 && v[4] != 1) || v[5] != 0 ||
             v[6] < 0 || v[7] < 0 || v[8] < 0)
@@ -246,7 +276,7 @@ static bool session(int fd)
             hint = "LOCK";
             blocked = now() + 4000;
         }
-        ready(-1, now() + 100);
+        ready(-1, POLLIN, now() + 100);
     }
 }
 
@@ -283,6 +313,7 @@ int main(int argc, char **argv)
             if (!flock(fd, LOCK_EX | LOCK_NB) && !ioctl(fd, TIOCEXCL) && !tcgetattr(fd, &old)) {
                 struct termios raw = old;
                 cfmakeraw(&raw);
+                raw.c_iflag &= ~(IXON | IXOFF | IXANY);
                 raw.c_cflag &= ~(CRTSCTS | CSTOPB);
                 raw.c_cflag |= CLOCAL | CREAD;
                 cfsetspeed(&raw, B115200);
@@ -296,6 +327,6 @@ int main(int argc, char **argv)
                 return 0;
         }
         fresh = 0;
-        ready(-1, now() + 1000);
+        ready(-1, POLLIN, now() + 1000);
     }
 }

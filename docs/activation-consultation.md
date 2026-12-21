@@ -20,6 +20,8 @@ Les scripts `scripts/install_soldered_readonly.sh` et `scripts/install_v34_telem
 
 ## Travaux ouverts
 
+Les nouveaux essais hors prototype sont décrits dans [UART, miroir OLED et retour arrière APP32](lab-app32.md). Ils ne changent aucun fichier du Pi.
+
 - Activer le reste de RC13.2 par module en conservant le chemin natif. Commencer par ISO sur le LUN existant et tester avec un hôte USB et une image de test. L’ajout du second LUN, le format exFAT, SHARE et les transferts demandent une validation séparée avant activation.
 - Séparer les anciennes commandes d’arrêt du module Wi-Fi avant son activation. Vérifier le retour réseau et l’accès SSH sur un poste de secours avant de tester le hotspot. Valider le portail des utilisateurs et permissions avec un compte dédié.
 - Observer les pertes UART et éprouver la coordination des écritures natives, des transferts et du redémarrage avant d’activer l’arrêt du pont C. L’export V3.4 garde la liaison existante active en attendant.

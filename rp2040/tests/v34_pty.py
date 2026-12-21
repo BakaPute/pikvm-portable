@@ -113,6 +113,11 @@ def monitor(root, master, proc):
         time.sleep(.01)
         snapshot = status()
     assert b'"position":-4' in snapshot, snapshot
+    missed = recv()
+    assert missed[0] == b"PING3X"
+    retry = recv()
+    assert retry[0] == b"PING3X" and retry[1] != missed[1] and retry[-1] == b"-/WAIT"
+    respond(b"PONG3X", retry[1], b",3760,57,-4,9,1,0,5,100,100")
     for _ in range(34):
         assert tick(1) == b"WAIT"
     for _ in range(13):
@@ -123,9 +128,15 @@ def monitor(root, master, proc):
         tick(0)
     for _ in range(34):
         tick(1)
-    assert recv()[0] == b"PING3X"
+    lost = recv()
+    assert lost[0] == b"PING3X"
     os.write(master, b"PONG3X,partial")
     time.sleep(.6)
+    assert b'"online":false' in status()
+    retry = recv()
+    assert retry[0] == b"PING3X" and retry[1] != lost[1] and retry[-1] == b"-/WAIT"
+    # A late reply from the first request must not revive the snapshot.
+    respond(b"PONG3X", lost[1], b",3760,57,-4,9,0,0,5,100,100")
     assert b'"online":false' in status()
     hello()
     for _ in range(14):
@@ -175,7 +186,8 @@ with tempfile.TemporaryDirectory() as work:
     root = Path(work)
     fixtures(root)
     master, slave = pty.openpty()
-    process = subprocess.Popen([BASE / "pi/pikvm-v34", "--pty", os.ttyname(slave)], cwd=root)
+    binary = Path(os.environ.get("V34_BINARY", BASE / "pi/pikvm-v34")).resolve()
+    process = subprocess.Popen([binary, "--pty", os.ttyname(slave)], cwd=root)
     try:
         monitor(root, master, process)
     finally:
