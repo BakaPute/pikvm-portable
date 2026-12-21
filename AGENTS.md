@@ -22,6 +22,8 @@ Le dépôt de référence est https://github.com/BakaPute/pikvm-portable. La bra
 
 ## Référence matérielle révision C
 
+Lire [l’inventaire réel](docs/prototype-phase3.md) avant toute proposition de déploiement. SSH avec contrôle strict des clés d’hôte, sauvegardes privées hors dépôt. Un seul LUN observé. Ne jamais ouvrir ttyAMA0 pour diagnostiquer le service actif. Tester le nouveau pont avec des pseudo-terminaux hors prototype. Présenter les lots, la simulation et le retour arrière avant intervention persistante.
+
 Pour le prototype soudé, lire [la reprise V3.4](docs/reprise-v34.md). Préserver les octets du banc et les PDF historiques. GP12/13 utilisent exclusivement ttyAMA0 côté Pi, GP11 reçoit GPIO17 réservé au noyau. Aucun second service UART, aucun maintien Linux. GP2 haut immédiatement, coupure uniquement après armement UART valide, séquence complète et relâchement stable. Un défaut ou un délai ne doit jamais provoquer de coupure. Ne pas simuler GPIO17 sur le matériel armé. Ne jamais réinitialiser ou flasher le RP2040 si Linux dépend de GP2. Déploiement persistant, flash, arrêt et redémarrage physiques exigent chacun un accord préalable pour l’étape.
 
 Consulter le [dossier matériel de référence](docs/materiel/revision-c/README.md) avant de modifier le faisceau, les GPIO ou un réglage électrique. Conserver les PDF originaux tels quels et signaler les écarts entre les plans, la netlist et les composants reçus. Documenter séparément les résultats de banc.
