@@ -38,3 +38,6 @@ assets/fonts/*.ttf binary
 rp2040/pi/check-rp2040-profile text eol=lf
 rp2040/pi/config.txt.example text eol=lf
 docs/materiel/revision-c/sources/*.pdf binary
+
+# Preserve original bench bytes on Windows too.
+rp2040/bench/micropython-v34/** -text
