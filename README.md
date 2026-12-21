@@ -2,7 +2,9 @@
 
 Projet de PiKVM portable basé sur un Raspberry Pi Zero 2 W.
 
-Candidate Portable OS : [RC13.2 — permissions, portail utilisateurs et mémoire mesurée](docs/portable-os-rc13.2.md). RC13.1 reste installée ; aucune activation automatique de gateway, DNS ou TLS.
+**Prototype soudé V3.4** — Lire [l’audit et le plan de reprise](docs/reprise-v34.md) et la [sauvegarde MicroPython](rp2040/bench/micropython-v34/README.md). Les installateurs, les anciens plans et les UF2 ci-dessous concernent des profils antérieurs. Ne pas les appliquer au prototype. Ne jamais réinitialiser le RP2040 pendant que Linux dépend de GP2.
+
+Candidate Portable OS : [RC13.2 — permissions, portail utilisateurs et mémoire mesurée](docs/portable-os-rc13.2.md). L’image fraîche signalée utilise le banc V3.4. Aucune activation automatique de gateway, DNS ou TLS.
 Les tests automatiques utilisent des images synthétiques ; suivre le précontrôle
 et la procédure de sauvegarde avant toute installation sur le Pi.
 
