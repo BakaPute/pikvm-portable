@@ -2,13 +2,17 @@
 
 ## Point de pause
 
-Prévisualisation locale de consultation ajoutée dans `tests/readonly_preview.py`. Elle réutilise le style et le constructeur DOM Portable OS. Toutes les valeurs du prototype sont indisponibles. L'API est limitée à localhost et aux requêtes GET, sans authentification ni intégration de production. Lancer `python tests/readonly_preview.py` dans un environnement isolé. Ne pas déployer sur le Pi. Prochaine étape sur copie Linux, intégrer une source de données autorisée et l'authentification existante, puis tester le tableau de bord complet.
+Prévisualisation locale dans `tests/readonly_preview.py`, réservée à une copie Linux isolée. L’API et les ressources du tableau de bord exigent le cookie natif PiKVM. Elles réutilisent le contrôle de session Portable OS par `GET /auth/check` sur le socket KVMD. Si KVMD est absent ou si l’authentification est désactivée, l’accès est refusé. La prévisualisation écoute sur la boucle locale et ne fournit aucun formulaire de connexion. Sur une copie intégrée de PiKVM, la session doit venir de la connexion native sur la même origine.
+
+La source autorisée est `/run/pikvm-v34/status.sock`. Le consommateur lit un instantané sans envoyer de commande. Le pont APP32 marque la liaison hors ligne après 500 ms. Une réponse hors ligne, incomplète ou illisible et toute valeur hors limites donnent « Indisponible ». Les zéros valides sont conservés. Les champs CPU, mémoire, température et services restent indisponibles faute de source pour cette étape. L’aperçu ne modifie ni nginx ni les routes natives.
+
+Vérification Linux avec `python -m unittest discover -s tests -p test_readonly_preview.py -v`. Les deux sockets des tests sont locaux et temporaires. Leurs réponses sont synthétiques. Le test utilise le vérificateur de session existant et couvre les refus, la perte de fraîcheur signalée par le producteur et l’absence de route de mutation.
 
 Branche `codex/rp2040-rev-c`. Dernier code validé `b6f4377ce2f9cf3e65793034affc8c4efb866aab`. Les [workflows #45](https://github.com/BakaPute/pikvm-portable/actions/runs/50780370959) et [#46](https://github.com/BakaPute/pikvm-portable/actions/runs/50780997963) ont réussi leurs six jobs. Sur #46, 402 tests Python par version (3.11 et 3.14), 23 tests Node et essais du pont sur PTY. À la reprise, vérifier la branche, les modifications locales et la tête distante avant toute écriture. Ne pas réinitialiser le dépôt au SHA de référence.
 
 - **Terminé.** Banc V3.4 archivé, audit du Pi et matrice RC13.2, sauvegarde privée, pont C candidat et garde, carte virtuelle et préparateur de cinq lots inactifs (67 fichiers). Une heure de temps simulé, sans validation d’endurance physique.
 - **État installé au dernier audit.** PiKVM natif et `pikvm-bouton34.service` seul sur `/dev/ttyAMA0`. MicroPython V3.4 conservé. Aucun pont C ni lot Portable OS déployé. Aucun besoin de contacter l’appareil pour reprendre le développement local.
-- **Prochain travail après demande de reprise.** Sur copie Linux isolée, intégrer les dépendances de l’API de consultation et le tableau de bord. Tester authentification, refus des écritures, accès natif de secours et restauration avant de proposer l’activation. Suivre ensuite le [plan par lots](deploiement-soude.md). Garder la bascule UART séparée jusqu’à validation de l’exclusion, des verrous de stockage et du retour V3.4. HDMI, USB D+, jauge et ventilateur restent à qualifier.
+- **Prochain travail après demande de reprise.** Vérifier le routage de même origine, la connexion native et l’accès de secours sur une copie Linux de PiKVM avant de proposer une activation. Suivre ensuite le [plan par lots](deploiement-soude.md). Garder la bascule UART séparée jusqu’à validation de l’exclusion, des verrous de stockage et du retour V3.4. HDMI, USB D+, jauge et ventilateur restent à qualifier.
 
 ### Accès SSH existant
 
