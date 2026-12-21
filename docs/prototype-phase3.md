@@ -2,6 +2,8 @@
 
 ## Point de pause
 
+Prévisualisation locale de consultation ajoutée dans `tests/readonly_preview.py`. Elle réutilise le style et le constructeur DOM Portable OS. Toutes les valeurs du prototype sont indisponibles. L'API est limitée à localhost et aux requêtes GET, sans authentification ni intégration de production. Lancer `python tests/readonly_preview.py` dans un environnement isolé. Ne pas déployer sur le Pi. Prochaine étape sur copie Linux, intégrer une source de données autorisée et l'authentification existante, puis tester le tableau de bord complet.
+
 Branche `codex/rp2040-rev-c`. Dernier code validé `b6f4377ce2f9cf3e65793034affc8c4efb866aab`. Les [workflows #45](https://github.com/BakaPute/pikvm-portable/actions/runs/50780370959) et [#46](https://github.com/BakaPute/pikvm-portable/actions/runs/50780997963) ont réussi leurs six jobs. Sur #46, 402 tests Python par version (3.11 et 3.14), 23 tests Node et essais du pont sur PTY. À la reprise, vérifier la branche, les modifications locales et la tête distante avant toute écriture. Ne pas réinitialiser le dépôt au SHA de référence.
 
 - **Terminé.** Banc V3.4 archivé, audit du Pi et matrice RC13.2, sauvegarde privée, pont C candidat et garde, carte virtuelle et préparateur de cinq lots inactifs (67 fichiers). Une heure de temps simulé, sans validation d’endurance physique.
