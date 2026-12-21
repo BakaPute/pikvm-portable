@@ -21,14 +21,40 @@ def live_cache(path=Path("/run/pikvm-v34-status/status.json")):
 
 
 class Dashboard(Handler):
-    page = PAGE.replace("environnement isolé".encode(), "PiKVM · lecture seule".encode()).replace(
-        b'<section class="stats"', b'<p><a href="/">Interface native PiKVM</a></p><section class="stats"')
+    login_redirect = True
+    assets = {**Handler.assets, "/logo.svg": ("web/extras/portable-os/logo.svg", "image/svg+xml")}
+    page = PAGE.replace(
+        b'<meta charset="utf-8">',
+        b'<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    ).replace(
+        '<main><h1>Portable OS</h1><p>Consultation · environnement isolé</p>'.encode(),
+        '''<header class="topbar">
+<a href="./" aria-label="Portable OS"><img src="./logo.svg" width="36" height="36" alt=""> Portable OS</a>
+<a class="button" href="/">Interface native PiKVM</a>
+</header>
+<main style="max-width:1280px;margin:auto">
+<h1>Vue d’ensemble</h1>
+<p>RC13.2 · Consultation en direct</p>
+<nav aria-label="Tableau de bord"><a href="#stats">Mesures</a> · <a href="#modules">Fonctions disponibles</a></nav>
+<h2>Mesures du PiKVM</h2>'''.encode(),
+    ).replace(
+        b'</section></main>',
+        '''</section>
+<section id="modules"><h2>Fonctions disponibles</h2>
+<p><a href="/kvm/">Ouvrir la console native PiKVM</a></p>
+<p>Gestion ISO, SHARE, transferts, Wi-Fi, hotspot et comptes · indisponibles dans ce lot.</p>
+</section></main>'''.encode(),
+    )
 
     def metrics(self):
         result = status(None, live_cache())
         for field in result["metrics"].values():
             if field["source"] == "Pont APP32":
                 field["source"] = "RP2040 · V3.4"
+        result["metrics"]["RP2040"] = {
+            "value": "Connecté" if result["metrics"]["Position"]["value"] is not None else None,
+            "unit": "", "source": "Fraîcheur de la télémétrie V3.4",
+        }
         try:
             load = float(Path("/proc/loadavg").read_text().split()[0])
             result["metrics"]["CPU"] = {

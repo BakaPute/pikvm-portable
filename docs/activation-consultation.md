@@ -1,5 +1,11 @@
 # Consultation Portable OS sur le prototype soudé
 
+## Lot visible RC13.2
+
+Le tableau de bord actif à `/extras/portable-readonly/` affiche la vue d’ensemble RC13.2, le logo du lot Web et les mesures réelles du Pi et du RP2040. Le CSS, le composant DOM et le logo ont été comparés aux empreintes du lot Web préparé avant réemploi. Les liens ouvrent l’interface et la console natives. La page redirige une session absente vers `/login/`, tandis que son API continue de répondre 401. Les modules ISO, SHARE, transferts, Wi-Fi, hotspot et comptes restent inactifs.
+
+L’installation sur le Pi a vérifié la configuration nginx, la page native, le refus de l’API sans session et les fichiers restaurables. Huit valeurs étaient disponibles dans le service après installation. La sauvegarde antérieure à cette activation est `20261221T152830-yvmKlEIn`. Pour revenir à la page précédente, lancer `bash scripts/install_soldered_readonly.sh --rollback 20261221T152830-yvmKlEIn` depuis une copie de cette révision sur le Pi. Le Pi est revenu en lecture seule après l’installation.
+
 Le Pi réel utilise KVMD 4.213-1 et nginx-mainline 1.31.3. La route HTTPS `/extras/portable-readonly/` sert le tableau de bord de consultation avec les composants RC13.2 et un lien vers l’interface native. La configuration native reste en place. Le seul ajout nginx est un upstream sur la boucle locale et une location propre à l’aperçu. Le service utilise la session KVMD native et refuse les méthodes de mutation.
 
 Le Raspberry Pi fournit la charge moyenne, la mémoire et la température. Le RP2040 fournit tension, charge, position et clics. L’exporteur laisse le script V3.4 archivé intact et exécute ses fonctions d’origine. Il observe les réponses `PING3X` déjà lues par ce service, publie au plus une fois par seconde en tmpfs et ignore les erreurs de publication. Les valeurs d’un instantané vieux de plus de 2,5 s sont indisponibles. Le service web n’ouvre pas l’UART.

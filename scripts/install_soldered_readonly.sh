@@ -12,10 +12,11 @@ nginx_check=(/usr/sbin/nginx -t -p /etc/kvmd/nginx -c /run/kvmd/nginx.conf
 sources=(scripts/serve_soldered_readonly.py tests/readonly_preview.py scripts/pikvm-share-api
          web/extras/portable-os/core/ui.js web/extras/portable-os/style.css
          systemd/"$service" tests/fixtures/readonly-preview.nginx.conf
-         kvmd-extras/portable-readonly/nginx.ctx-http.conf)
+         kvmd-extras/portable-readonly/nginx.ctx-http.conf web/extras/portable-os/logo.svg)
 targets=("$lib/${sources[0]}" "$lib/${sources[1]}" "$lib/${sources[2]}"
          "$lib/${sources[3]}" "$lib/${sources[4]}"
-         /etc/systemd/system/"$service" "$extra/nginx.ctx-server.conf" "$extra/nginx.ctx-http.conf")
+         /etc/systemd/system/"$service" "$extra/nginx.ctx-server.conf" "$extra/nginx.ctx-http.conf"
+         "$lib/${sources[8]}")
 
 case "${1:---simulate}" in
     --simulate) printf '%s\n' "${targets[@]}"; exit 0 ;;

@@ -80,6 +80,11 @@ def status(path, snapshot=None):
 
 class Handler(BaseHTTPRequestHandler):
     page = PAGE
+    login_redirect = False
+    assets = {
+        "/style.css": ("web/extras/portable-os/style.css", "text/css"),
+        "/ui.js": ("web/extras/portable-os/core/ui.js", "text/javascript"),
+    }
 
     def metrics(self):
         return status(STATUS_SOCKET)
@@ -88,28 +93,32 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path not in ("/", "/style.css", "/ui.js", "/api/status"):
+        if self.path not in ("/", "/api/status") and self.path not in self.assets:
             self.send_error(404)
             return
         try:
             # Only native sessions. Never consume a client-supplied delegation header.
             share.authenticate({"Cookie": self.headers.get("Cookie", "")})
         except share.ShareError as error:
+            if self.login_redirect and self.path == "/" and error.status == 401:
+                self.send_response(302)
+                self.send_header("Location", "/login/")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             self.send_error(error.status)
             return
         except (OSError, share.http.client.HTTPException):
             self.send_error(503)
             return
 
-        routes = {
-            "/": (self.page, "text/html; charset=utf-8"),
-            "/style.css": ((ROOT / "web/extras/portable-os/style.css").read_bytes(), "text/css"),
-            "/ui.js": ((ROOT / "web/extras/portable-os/core/ui.js").read_bytes(), "text/javascript"),
-        }
         if self.path == "/api/status":
             data, kind = json.dumps(self.metrics()).encode(), "application/json"
+        elif self.path == "/":
+            data, kind = self.page, "text/html; charset=utf-8"
         else:
-            data, kind = routes[self.path]
+            asset, kind = self.assets[self.path]
+            data = (ROOT / asset).read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
