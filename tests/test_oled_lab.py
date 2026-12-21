@@ -14,13 +14,13 @@ class OLEDLab(unittest.TestCase):
         state = ("main", 0)
         for event in ("press", "left", "press"):
             state = navigate(*state, event)
-        self.assertEqual(state, ("qr", 2))
+        self.assertEqual(state, ("qr", 6))
         qr = image_for(*state)
         self.assertEqual(qr.size, (128, 64))
         self.assertEqual(len(pack_pages(qr)), 1024)
         self.assertEqual(unpack_pages(pack_pages(qr)).tobytes(), qr.tobytes())
         self.assertNotEqual(pack_pages(qr), pack_pages(image_for("main", 0)))
-        self.assertEqual(navigate(*state, "back"), ("menu", 2))
+        self.assertEqual(navigate(*state, "back"), ("menu", 6))
 
     def test_dashboard_returns_the_full_qr_frame(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
@@ -29,11 +29,11 @@ class OLEDLab(unittest.TestCase):
             try:
                 client = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
                 with closing(client):
-                    client.request("GET", "/?page=menu&pick=2&event=press")
+                    client.request("GET", "/?page=menu&pick=6&event=press")
                     response = client.getresponse()
                     self.assertEqual(response.status, 200)
-                    self.assertIn(b"/oled.png?page=qr&amp;pick=2", response.read())
-                    client.request("GET", "/oled.png?page=qr&pick=2")
+                    self.assertIn(b"/oled.png?page=qr&amp;pick=6", response.read())
+                    client.request("GET", "/oled.png?page=qr&pick=6")
                     response = client.getresponse()
                     self.assertEqual(response.status, 200)
                     mirror = Image.open(BytesIO(response.read())).convert("1")
