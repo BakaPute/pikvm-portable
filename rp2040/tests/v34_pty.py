@@ -1,5 +1,4 @@
 """Linux-only integration test. The slave is always a newly allocated PTY."""
-import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -143,13 +142,15 @@ def monitor(root, master, proc):
         for _ in range(35):
             hint = tick(1)
         assert hint == b"GO"
-        while True:
+        for _ in range(15):
             parts = recv()
             if parts[0] == b"INFO32":
                 respond(b"STATE32", parts[1], b",0,0,1,0,1,2")
                 break
             assert parts[0] == b"PING3X"
             respond(b"PONG3X", parts[1], b",-1,-1,0,0,0,0,0,0,0")
+        else:
+            raise AssertionError("no INFO32 after release")
         op, seq = recv()
         assert op == b"ARM32"
         respond(b"ARMED32", seq)

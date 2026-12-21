@@ -2,6 +2,8 @@
 
 [Audit SSH du prototype et matrice de migration](docs/prototype-phase3.md)
 
+[Pont APP32 en test](docs/pont-v34.md) · [Simulation de l’installation modulaire](docs/deploiement-soude.md)
+
 Projet de PiKVM portable basé sur un Raspberry Pi Zero 2 W.
 
 **Prototype soudé V3.4** — Lire [l’audit et le plan de reprise](docs/reprise-v34.md) et la [sauvegarde MicroPython](rp2040/bench/micropython-v34/README.md). Les installateurs, les anciens plans et les UF2 ci-dessous concernent des profils antérieurs. Ne pas les appliquer au prototype. Ne jamais réinitialiser le RP2040 pendant que Linux dépend de GP2.

@@ -113,6 +113,9 @@ def stop(mode):
     if test:
         # Never run verify(), sync or systemctl on the test host.
         class FakeSystem:
+            read = staticmethod(os.read)
+            write = staticmethod(os.write)
+
             @staticmethod
             def sync():
                 pass

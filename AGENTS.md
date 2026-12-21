@@ -30,4 +30,6 @@ Consulter le [dossier matériel de référence](docs/materiel/revision-c/README.
 
 ## Artefacts RP2040
 
+Consulter [le pont APP32](docs/pont-v34.md) et [le déploiement par lots](docs/deploiement-soude.md). Garder la simulation par défaut. La préparation inactive ne vaut pas autorisation d’activation. Les seules commandes de test du pont doivent utiliser un PTY isolé et un système de fichiers de test.
+
 Versionner dans `rp2040/artifacts/` les petits UF2 du dernier jalon documenté, avec `SHA256SUMS`. Vérifier chaque empreinte et documenter le profil, la version du SDK et les options de construction. L’historique Git conserve les jalons précédents. Garder les fichiers intermédiaires de compilation et les images de test hors de Git. Si la taille ou le nombre des binaires augmente sensiblement, utiliser un stockage d’artefacts sur GitHub après accord pour toute publication de version, en gardant les sources, les options et les empreintes dans Git.

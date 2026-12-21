@@ -1,0 +1,149 @@
+"""Run the archived MCU application against virtual pins, time, flash and UART."""
+import ast
+import hashlib
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+HOST = Path(__file__).resolve().parents[1] / "rp2040/bench/micropython-v34/PiKVM_V3_4.py"
+APP = next(n.value for n in ast.walk(ast.parse(HOST.read_bytes()))
+           if isinstance(n, ast.Constant) and isinstance(n.value, str)
+           and n.value.startswith("# PIKVM-APP32") and "V3.4" in n.value)
+digest = lambda data: hashlib.sha256(data).hexdigest()
+
+
+class End(BaseException):
+    pass
+
+
+class Pin:
+    IN, OUT, PULL_UP, PULL_DOWN, IRQ_RISING, IRQ_FALLING = range(6)
+
+    def __init__(self, number, *args):
+        self.number = number
+        self.level = 0
+        self.handler = None
+
+    def value(self):
+        return self.level
+
+    def irq(self, handler, **kwargs):
+        self.handler = handler
+
+    def set(self, value):
+        if self.level != value:
+            self.level = value
+            if self.handler:
+                self.handler(self)
+
+
+class Board:
+    def __init__(self, flash):
+        self.pins = [Pin(i) for i in range(17)]
+        self.incoming = b""
+        self.responses = []
+        self.cut = []
+        self.flash = flash
+        self.time = -1500
+
+    def send(self, op, args=""):
+        raw = (op + ",1234abcd" + args).encode()
+        self.incoming += raw + b"*%02X\n" % (sum(raw) & 255)
+
+    def read(self, n):
+        block, self.incoming = self.incoming[:n], self.incoming[n:]
+        return block
+
+    def any(self):
+        return len(self.incoming)
+
+    def write(self, data=None):
+        if data:
+            self.responses.append(data)
+
+    def __setitem__(self, key, value):
+        pass
+
+    def readfrom_mem(self, addr, reg, size):
+        if self.time >= 2000:
+            raise OSError
+        return {2: 48000, 4: 12800}[reg].to_bytes(size, "big")
+
+    def writeto(self, addr, packet):
+        raise OSError("no display")
+
+    def run(self, events):
+        def sleep(ms):
+            self.time += ms
+            while events and events[0][0] <= self.time:
+                _, target, value = events.pop(0)
+                if target == "end":
+                    raise End
+                if isinstance(target, str):
+                    self.send(target, value)
+                else:
+                    self.pins[target].set(value)
+
+        class Pins(Pin):
+            def __new__(cls, number, *args):
+                return self.pins[number]
+
+        machine = SimpleNamespace(Pin=Pins, SoftI2C=lambda **kw: self, UART=lambda *a, **kw: self,
+                                  disable_irq=lambda: 0, enable_irq=lambda _: None)
+        modules = dict(machine=machine, neopixel=SimpleNamespace(NeoPixel=lambda *a: self),
+                       framebuf=SimpleNamespace(FrameBuffer=lambda *a: None, MONO_VLSB=0),
+                       time=SimpleNamespace(ticks_ms=lambda: self.time, ticks_diff=lambda a,b: a-b,
+                                            sleep_ms=sleep))
+        hold = SimpleNamespace(value=lambda *a: self.cut.append(self.time) if a else 1)
+        fake_os = SimpleNamespace(sync=lambda: None,
+                                  rename=lambda a,b: (self.flash/a).rename(self.flash/b))
+        scope = {"open": lambda name, mode: (self.flash/name).open(mode), "print": lambda *a: None}
+        assert digest(APP.encode()) == "e6f1b4926caafeb5fc293f33fc99bbb3d6cbf8dac1dcfce014a94e9a43297f03"
+        exec(APP, scope)
+        with patch.dict("sys.modules", modules), patch.dict("sys.modules", os=fake_os):
+            try:
+                scope["run"](hold, lambda: None, 2, digest)
+            except End:
+                return
+        raise AssertionError("unexpected exit")
+
+
+class VirtualBoard(unittest.TestCase):
+    def board(self, events, end):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        board = Board(Path(tmp.name))
+        board.run(events + [(end, "end", None)])
+        return board
+
+    def test_power(self):
+        for command, t, high, low, cut in [
+            ("ARM32", 700, 100, 100, True), ("INFO32", 700, 100, 100, False),
+            ("ARM32", 700, 65, 100, False), ("ARM32", 700, 100, 155, False),
+            ("ARM32", 121000, 100, 100, False), ("ARM32", 700, 500, 100, False)]:
+            with self.subTest(case=(command, t, high, low)):
+                result = self.board([(350, command, ""), (t, 11, 1),
+                                     (t+high, 11, 0), (t+high+low, 11, 1)], t+high+low+400)
+                self.assertEqual(bool(result.cut), cut)
+                if cut:
+                    self.assertGreaterEqual(result.cut[0], t+high+low+160)
+
+    def test_encoder_bounce_and_i2c_loss(self):
+        ping = ",0,0,0,0,0,-/READY"
+        b = self.board([(100, 4, 1), (105, 4, 0), (110, 4, 1), (115, 3, 1),
+                        (120, 4, 0), (125, 3, 0), (130, 5, 1), (135, 5, 0),
+                        (200, "PING3X", ping), (2100, "PING3X", ping)], 2200)
+        self.assertIn(b",3750,50,1,0,0,", b.responses[0])
+        self.assertIn(b",-1,-1,1,0,0,", b.responses[1])
+        self.assertFalse(b.cut)
+
+    def test_interruption_preserves_application(self):
+        payload = b"# PIKVM-APP32\npass\n"
+        start = [(100, 5, 1), (1800, "BEGIN32", f",{len(payload)},{digest(payload)}"),
+                 (1900, "DATA32", ",0," + payload.hex())]
+        for end in (1950, 12000):
+            b = self.board(start + [(end, "END32", "")], end+50)
+            self.assertEqual((b.flash/"next32.py").exists(), end == 1950)
+            self.assertFalse(b.cut)
