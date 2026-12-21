@@ -1,5 +1,15 @@
 # Consultation Portable OS sur le prototype soudé
 
+## Application historique restaurée
+
+L’adresse racine du prototype redirige désormais vers `/extras/portable-os/`. Il s’agit du HTML, des modules JavaScript, des feuilles CSS et des assets de l’application RC13.2 issue de `005e270`. L’accueil natif reste disponible via `/legacy/` et `/index.html`, et la console native via `/kvm/`. La session KVMD protège les deux interfaces.
+
+Les services `pikvm-portable-original` et `portable-soldered-tools` tournent sur le Pi. Le premier sert les diagnostics et les préférences historiques. Le second fournit les routes des dossiers ISO et de l’assistant Wi-Fi. Le repli batterie utilise l’API de télémétrie V3.4 déjà installée. Les routes de l’ancienne alimentation, de la jauge Linux et des gestes OLED historiques restent exclues. SHARE et les transferts nécessitent encore l’intégration du stockage et le contrôle de l’éjection. Le hotspot, l’administration des comptes, le nouveau rendu OLED physique et le miroir restent ouverts.
+
+La page originale avec sa barre latérale et l’API système authentifiée ont été ouvertes sur le Pi depuis Chrome. La connexion SSH, le service bouton V3.4 et le démarrage existant ont été conservés. Le test n’a pas forcé de bascule Wi-Fi, d’attachement d’image ni de cycle électrique.
+
+Les sauvegardes privées vérifiées se trouvent dans `/root/portable-original-backups`. Pour retirer ces ajouts, lancer d’abord `bash scripts/install_soldered_tools.sh --rollback`, puis `bash scripts/install_soldered_original.sh --rollback IDENTIFIANT` avec l’identifiant enregistré dans `/usr/local/lib/portable-original/installation`. Les fichiers natifs sont restés à leur emplacement. Le retour retire les fichiers ajoutés et recharge nginx.
+
 ## Lot visible RC13.2
 
 Le tableau de bord actif à `/extras/portable-readonly/` affiche la vue d’ensemble RC13.2, le logo du lot Web et les mesures réelles du Pi et du RP2040. Le CSS, le composant DOM et le logo ont été comparés aux empreintes du lot Web préparé avant réemploi. Les liens ouvrent l’interface et la console natives. La page redirige une session absente vers `/login/`, tandis que son API continue de répondre 401. Les modules ISO, SHARE, transferts, Wi-Fi, hotspot et comptes restent inactifs.

@@ -70,7 +70,16 @@ export class Poller {
         this.pending = true;
         const reads = {msd: () => this.client.native('msd'), share: () => this.client.share('status'),
             network: () => this.client.wifi('status').then(data => data.status),
-            battery: () => this.client.wifi('battery').then(data => data.battery),
+            battery: async () => {
+                try { return (await this.client.wifi('battery')).battery; }
+                catch (error) {
+                    if (this.store.data.session === 'expired') throw error;
+                    const data = await this.client.request('/extras/portable-readonly/api/status');
+                    const percent = data.metrics?.Batterie?.value;
+                    const millivolts = data.metrics?.Tension?.value;
+                    return Number.isFinite(percent) ? {percent, voltage: Number.isFinite(millivolts) ? millivolts / 1000 : null} : null;
+                }
+            },
             system: () => this.client.system('status'), usb: () => this.client.system('usb')};
         if(this.configuration){reads.settings=()=>this.client.system('settings/current');reads.idle=()=>this.client.system('idle');}
         await Promise.allSettled(Object.entries(reads).map(async ([name, read]) => {
