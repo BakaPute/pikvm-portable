@@ -1,5 +1,7 @@
 # Consignes de développement PiKVM Portable OS
 
+À la reprise, lire d’abord le [point de pause et la méthode SSH](docs/prototype-phase3.md#point-de-pause). Le projet est en pause à la demande du propriétaire. Attendre sa demande de reprise avant de développer. Une reprise du développement ne vaut pas accord pour intervenir sur le matériel.
+
 ## Synchronisation GitHub
 
 Le dépôt de référence est https://github.com/BakaPute/pikvm-portable. La branche de développement actuelle est `codex/rp2040-rev-c`. Le propriétaire autorise de façon permanente les commits et leur publication sur cette branche. La synchronisation se fait à chaque étape significative.

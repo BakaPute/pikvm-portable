@@ -1,5 +1,26 @@
 # Prototype soudé · audit SSH et migration
 
+## Point de pause
+
+Branche `codex/rp2040-rev-c`. Dernier code validé `b6f4377ce2f9cf3e65793034affc8c4efb866aab`. Les [workflows #45](https://github.com/BakaPute/pikvm-portable/actions/runs/50780370959) et [#46](https://github.com/BakaPute/pikvm-portable/actions/runs/50780997963) ont réussi leurs six jobs. Sur #46, 402 tests Python par version (3.11 et 3.14), 23 tests Node et essais du pont sur PTY. À la reprise, vérifier la branche, les modifications locales et la tête distante avant toute écriture. Ne pas réinitialiser le dépôt au SHA de référence.
+
+- **Terminé.** Banc V3.4 archivé, audit du Pi et matrice RC13.2, sauvegarde privée, pont C candidat et garde, carte virtuelle et préparateur de cinq lots inactifs (67 fichiers). Une heure de temps simulé, sans validation d’endurance physique.
+- **État installé au dernier audit.** PiKVM natif et `pikvm-bouton34.service` seul sur `/dev/ttyAMA0`. MicroPython V3.4 conservé. Aucun pont C ni lot Portable OS déployé. Aucun besoin de contacter l’appareil pour reprendre le développement local.
+- **Prochain travail après demande de reprise.** Sur copie Linux isolée, intégrer les dépendances de l’API de consultation et le tableau de bord. Tester authentification, refus des écritures, accès natif de secours et restauration avant de proposer l’activation. Suivre ensuite le [plan par lots](deploiement-soude.md). Garder la bascule UART séparée jusqu’à validation de l’exclusion, des verrous de stockage et du retour V3.4. HDMI, USB D+, jauge et ventilateur restent à qualifier.
+
+### Accès SSH existant
+
+Sur le PC d’origine, OpenSSH utilise une clé dédiée dans le profil Windows. Retrouver la cible dans `REPRISE-PRIVEE.txt` sous le dossier privé local `PiKVM-Private` de LocalAppData, ou la demander au propriétaire. Pour un futur diagnostic autorisé, cette commande PowerShell vérifie seulement l’état du service, sans ouvrir l’UART.
+
+```powershell
+$cible = Read-Host "Cible SSH utilisateur@hôte confirmée en privé"
+ssh -T -i "$HOME\.ssh\pikvm_revc" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes $cible "systemctl is-active pikvm-bouton34"
+```
+
+Le résultat attendu est `active`. Sur un autre PC, vérifier l’empreinte d’hôte par un canal indépendant et faire autoriser une nouvelle clé publique si nécessaire. En cas de changement de clé d’hôte, interrompre la connexion et vérifier son identité. Ne jamais publier la cible, les clés, les archives ou les journaux.
+
+## Historique de la reprise
+
 Suite de l’audit [6fec405](https://github.com/BakaPute/pikvm-portable/commit/6fec405) — [pont V3.4 et essais](pont-v34.md) puis [préparation modulaire](deploiement-soude.md). Les sources du pont et le préparateur sont disponibles, aucun lot installé. Prochaine étape recommandée sur copie Linux, intégrer les dépendances de l’API en lecture seule et vérifier le routage de secours avant tout essai sur appareil. Conserver le service bouton34 pendant cette étape.
 
 Complément au [tableau fonctionnel RC13.2](reprise-v34.md) et au [banc de secours](../rp2040/bench/micropython-v34/README.md). Inventaire passif du 21 décembre 2026. La seule modification persistante est l'ajout d'une clé publique dédiée avec restriction des redirections et sans terminal interactif. Identité vérifiée via known_hosts, contrôle strict maintenu. Aucune intervention RP2040.
