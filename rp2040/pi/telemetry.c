@@ -127,19 +127,26 @@ static uint8_t hdmi(void)
     return error == ENOLINK || error == ENODATA ? 16 : 0;
 }
 
+void telemetry_resources(uint8_t out[11])
+{
+    char value[64];
+    unsigned n;
+    uint16_t temperature = 0xffff;
+    if (read_value("/sys/class/thermal/thermal_zone0/temp", value, sizeof(value)) &&
+        sscanf(value, "%u", &n) == 1 && n <= 120000)
+        temperature = n / 100;
+    put16(out, temperature);
+    out[2] = cpu();
+    memory(out + 3);
+}
+
 void telemetry_system(Message *m, bool actions)
 {
     char value[64];
     unsigned n;
     m->kind = SYSTEM;
     m->size = SYSTEM_SIZE;
-    uint16_t temperature = 0xffff;
-    if (read_value("/sys/class/thermal/thermal_zone0/temp", value, sizeof(value)) &&
-        sscanf(value, "%u", &n) == 1 && n <= 120000)
-        temperature = n / 100;
-    put16(m->data, temperature);
-    m->data[2] = cpu();
-    memory(m->data + 3);
+    telemetry_resources(m->data);
     if (read_value("/proc/uptime", value, sizeof(value)) && sscanf(value, "%u", &n) == 1)
         put32(m->data + 11, n);
     m->data[15] = hdmi();

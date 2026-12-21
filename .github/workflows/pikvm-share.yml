@@ -156,6 +156,10 @@ jobs:
           cc -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -I rp2040/common rp2040/tests/linux_bridge.c rp2040/common/wire.c rp2040/common/control.c -o "$RUNNER_TEMP/rp2040-pty"
           "$RUNNER_TEMP/rp2040-pty" "$GITHUB_WORKSPACE/rp2040/pi/pikvm-rp2040"
           sh -n rp2040/pi/check-rp2040-profile
+      - name: Test V3.4 on a private PTY with simulated power and storage
+        run: |
+          make -C rp2040/pi pikvm-v34
+          timeout 110 python -u rp2040/tests/v34_pty.py
       - name: Validate GPIO, source PDFs and both views of the netlist
         run: python -m unittest discover -s tests -p test_rp2040_hardware_docs.py -v
       - name: Verify published UF2 hashes and record CI build hashes

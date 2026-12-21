@@ -28,3 +28,4 @@ PIKVM-SHARE*.sha256
 
 /build-rp2040/
 /rp2040/pi/pikvm-rp2040
+/rp2040/pi/pikvm-v34
