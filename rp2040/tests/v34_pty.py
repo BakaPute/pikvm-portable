@@ -106,7 +106,13 @@ def monitor(root, master, proc):
 
     hello()
     tick(1, True)
-    assert b'"position":-4' in status()
+    # The PTY write completes before the bridge consumes and publishes it.
+    deadline = time.monotonic() + 1
+    snapshot = status()
+    while snapshot == b'{"online":false}\n' and time.monotonic() < deadline:
+        time.sleep(.01)
+        snapshot = status()
+    assert b'"position":-4' in snapshot, snapshot
     for _ in range(34):
         assert tick(1) == b"WAIT"
     for _ in range(13):
