@@ -73,10 +73,14 @@ ro
 systemd-analyze verify "$service"
 systemctl daemon-reload
 systemctl restart "$service"
-for ((i=0; i<20; i++)); do
-    if [[ -s /run/pikvm-v34-status/status.json ]]; then
-        systemctl is-active --quiet "$service"
-        exit 0
+consecutive=0
+for ((i=0; i<70; i++)); do
+    if systemctl is-active --quiet "$service" &&
+        python -c 'from pathlib import Path; import json,time; d=json.loads(Path("/run/pikvm-v34-status/status.json").read_bytes()); raise SystemExit(not (d.get("online") is True and 0 <= time.monotonic()-d["monotonic"] <= 2.5))' 2>/dev/null; then
+        consecutive=$((consecutive + 1))
+        if (( consecutive >= 5 )); then exit 0; fi
+    else
+        consecutive=0
     fi
     sleep .5
 done
