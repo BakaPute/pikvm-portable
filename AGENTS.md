@@ -1,6 +1,6 @@
 # Consignes de développement PiKVM Portable OS
 
-À la reprise, lire d’abord le [point de pause et la méthode SSH](docs/prototype-phase3.md#point-de-pause). Le projet est en pause à la demande du propriétaire. Attendre sa demande de reprise avant de développer. Une reprise du développement ne vaut pas accord pour intervenir sur le matériel.
+À la reprise, lire le [journal de la reprise sur le prototype](docs/activation-consultation.md) puis la [méthode SSH](docs/prototype-phase3.md#accès-ssh-existant). Vérifier l’état des services et les sauvegardes avant d’ouvrir une nouvelle fenêtre de maintenance.
 
 ## Synchronisation GitHub
 
@@ -32,6 +32,6 @@ Consulter le [dossier matériel de référence](docs/materiel/revision-c/README.
 
 ## Artefacts RP2040
 
-Consulter [le pont APP32](docs/pont-v34.md) et [le déploiement par lots](docs/deploiement-soude.md). Garder la simulation par défaut. La préparation inactive ne vaut pas autorisation d’activation. Les seules commandes de test du pont doivent utiliser un PTY isolé et un système de fichiers de test.
+Consulter [le pont APP32](docs/pont-v34.md) et [le déploiement par lots](docs/deploiement-soude.md). Garder la simulation par défaut. Les essais d’arrêt et de refus s’exécutent sur PTY. L’observation UART réelle utilise un propriétaire exclusif, laisse l’arrêt désarmé et doit restaurer V3.4 à la fin.
 
 Versionner dans `rp2040/artifacts/` les petits UF2 du dernier jalon documenté, avec `SHA256SUMS`. Vérifier chaque empreinte et documenter le profil, la version du SDK et les options de construction. L’historique Git conserve les jalons précédents. Garder les fichiers intermédiaires de compilation et les images de test hors de Git. Si la taille ou le nombre des binaires augmente sensiblement, utiliser un stockage d’artefacts sur GitHub après accord pour toute publication de version, en gardant les sources, les options et les empreintes dans Git.

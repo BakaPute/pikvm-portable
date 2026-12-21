@@ -31,6 +31,11 @@ jobs:
       - run: bash -n scripts/pikvm-python-integrity.sh && bash -n scripts/pikvm-portable-drive-check.sh
       - run: python -m py_compile scripts/pikvm-share-api scripts/pikvm-share-install scripts/pikvm-share-remount
       - run: bash -n install.sh && bash -n install-share.sh && bash -n scripts/pikvm-share-diagnose.sh
+      - run: |
+          bash -n scripts/install_soldered_readonly.sh
+          bash -n scripts/install_v34_telemetry.sh
+          bash scripts/install_soldered_readonly.sh --simulate
+          bash scripts/install_v34_telemetry.sh --simulate
       - run: node --check web/extras/pikvm-share/app.js
       - run: python -m py_compile scripts/pikvm-portable-api scripts/pikvm-portable-install scripts/pikvm-portable-perf scripts/pikvm_oled.py scripts/pikvm_gpio.py scripts/pikvm_preflight.py scripts/pikvm_preflight_probe.py scripts/pikvm-oled-custom scripts/pikvm-button-menu
       - run: node --test tests/portable-ui.test.mjs

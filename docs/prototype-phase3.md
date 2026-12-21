@@ -1,5 +1,7 @@
 # Prototype soudé · audit SSH et migration
 
+L’état installé depuis cet audit est décrit dans le [journal d’activation](activation-consultation.md). La consultation est active sur le Pi, avec télémétrie publiée par V3.4. Les essais ci-dessous documentent aussi l’étape antérieure en environnement isolé.
+
 ## Point de pause
 
 Prévisualisation locale dans `tests/readonly_preview.py`, réservée à une copie Linux isolée. L’API et les ressources du tableau de bord exigent le cookie natif PiKVM. Elles réutilisent le contrôle de session Portable OS par `GET /auth/check` sur le socket KVMD. Si KVMD est absent ou si l’authentification est désactivée, l’accès est refusé. La prévisualisation écoute sur la boucle locale et ne fournit aucun formulaire de connexion. Sur une copie intégrée de PiKVM, la session doit venir de la connexion native sur la même origine.

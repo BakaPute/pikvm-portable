@@ -30,6 +30,7 @@ static int server;
 static char snapshot[256];
 static Millis fresh;
 static bool simulation;
+static bool observe_only;
 
 static void publish(void)
 {
@@ -191,7 +192,7 @@ static bool helper(int fd)
     if (!pid) {
         if (fd >= 0 && dup2(fd, STDIN_FILENO) < 0)
             _exit(126);
-        const char *path = simulation ? "./guard34.py" : "/usr/local/lib/pikvm-v34/guard34.py";
+        const char *path = simulation || observe_only ? "./guard34.py" : "/usr/local/lib/pikvm-v34/guard34.py";
         execl("/usr/bin/python3", "python3", "-I", "-B", path,
               simulation ? "pty" : fd < 0 ? "check" : "stop", (char *)NULL);
         _exit(127);
@@ -212,7 +213,7 @@ static bool session(int fd)
         return false;
     Gesture g = {0};
     char resources[72], args[112], ack[10] = "-";
-    const char *hint = "WAIT";
+    const char *hint = observe_only ? "TEST" : "WAIT";
     Millis due = 0, blocked = 0;
     for (;;) {
         Millis t = now();
@@ -235,7 +236,8 @@ static bool session(int fd)
                  v[0],v[1],v[2],v[3],v[4],v[6],v[7],v[8]);
         if (fresh - t > 500)
             g = (Gesture){0};
-        hint = fresh < blocked ? "LOCK" : step(&g, fresh, v[4]);
+        if (!observe_only)
+            hint = fresh < blocked ? "LOCK" : step(&g, fresh, v[4]);
         if (!strcmp(hint, "STOP")) {
             fresh = 0;
             if (helper(fd))
@@ -253,7 +255,8 @@ int main(int argc, char **argv)
     simulation = argc == 3 && !strcmp(argv[1], "--pty") &&
                  !strncmp(argv[2], "/dev/pts/", 9) && argv[2][9] &&
                  !argv[2][9 + strspn(argv[2]+9, "0123456789")];
-    if (!simulation && (argc != 2 || strcmp(argv[1], "--prototype")))
+    observe_only = argc == 2 && !strcmp(argv[1], "--observe");
+    if (!simulation && !observe_only && (argc != 2 || strcmp(argv[1], "--prototype")))
         return 2;
     umask(0077);
     if (!simulation && (geteuid() || chdir("/run/pikvm-v34")))

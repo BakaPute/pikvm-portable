@@ -58,8 +58,9 @@ def read_snapshot(path):
     return {}
 
 
-def status(path):
-    snapshot = read_snapshot(path)
+def status(path, snapshot=None):
+    if snapshot is None:
+        snapshot = read_snapshot(path)
     metrics = {}
     for label, key, low, high, unit in (
         ("Batterie", "soc", 0, 100, " %"),
@@ -78,6 +79,11 @@ def status(path):
 
 
 class Handler(BaseHTTPRequestHandler):
+    page = PAGE
+
+    def metrics(self):
+        return status(STATUS_SOCKET)
+
     def log_message(self, *args):
         pass
 
@@ -96,12 +102,12 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         routes = {
-            "/": (PAGE, "text/html; charset=utf-8"),
+            "/": (self.page, "text/html; charset=utf-8"),
             "/style.css": ((ROOT / "web/extras/portable-os/style.css").read_bytes(), "text/css"),
             "/ui.js": ((ROOT / "web/extras/portable-os/core/ui.js").read_bytes(), "text/javascript"),
         }
         if self.path == "/api/status":
-            data, kind = json.dumps(status(STATUS_SOCKET)).encode(), "application/json"
+            data, kind = json.dumps(self.metrics()).encode(), "application/json"
         else:
             data, kind = routes[self.path]
         self.send_response(200)
