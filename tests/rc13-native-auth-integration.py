@@ -9,6 +9,7 @@ import tempfile
 import types
 from aiohttp import web,ClientSession,UnixConnector,CookieJar
 from aiohttp.test_utils import TestServer,TestClient
+from readonly_same_origin import check_same_origin
 
 SOURCE=Path(os.environ['KVMD_SOURCE']).resolve();sys.path.insert(0,str(SOURCE))
 import kvmd
@@ -58,6 +59,7 @@ async def main():
             async with ClientSession(connector=UnixConnector(path=str(sock))) as unix:
                 async with unix.get('http://localhost/auth/check') as result:assert result.status==401
                 async with unix.get('http://localhost/msd') as result:assert result.status==200
+            await check_same_origin(SOURCE, root, sock, server.port)
             print('PASS official KVMD 4.213: htpasswd native login, Portable identities/tokens refused on direct HTTP/WS auth, password-change session limitation, logout revocation, Unix privilege and /auth/check negative proof')
         finally:await client.close();await server.close()
 asyncio.run(main())

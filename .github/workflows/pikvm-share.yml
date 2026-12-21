@@ -115,6 +115,7 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install aiohttp aiofiles passlib pyotp
+      - run: sudo apt-get update && sudo apt-get install -y nginx
       - name: Validate actual KVMD auth modules without hardware entrypoints
         env:
           KVMD_SOURCE: ${{ github.workspace }}/private/native-kvmd

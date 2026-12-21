@@ -15,15 +15,15 @@ loader.exec_module(share)
 STATUS_SOCKET = "/run/pikvm-v34/status.sock"
 PAGE = """<!doctype html><html lang="fr"><meta charset="utf-8">
 <title>Portable OS · consultation</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="./style.css">
 <main><h1>Portable OS</h1><p>Consultation · environnement isolé</p>
 <section class="stats" id="stats"></section></main>
 <script type="module">
-import {el} from '/ui.js';
+import {el} from './ui.js';
 const out = document.querySelector('#stats');
 async function update() {
  try {
-  const r = await fetch('/api/status', {cache:'no-store', signal:AbortSignal.timeout(1000)});
+  const r = await fetch('./api/status', {cache:'no-store', signal:AbortSignal.timeout(1000)});
   if ([401, 403].includes(r.status)) {
    out.textContent = 'Session PiKVM requise';
    return;
