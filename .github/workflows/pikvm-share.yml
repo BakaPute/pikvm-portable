@@ -116,7 +116,7 @@ jobs:
           python-version: '3.14'
       - run: python -m pip install aiohttp aiofiles passlib pyotp
       - run: sudo apt-get update && sudo apt-get install -y nginx openssl libnss3-tools
-      - run: python -m pip install playwright==1.62.1 && python -m playwright install --with-deps chromium
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps chromium
       - name: Validate KVMD auth and same-origin Chromium over TLS
         env:
           KVMD_SOURCE: ${{ github.workspace }}/private/native-kvmd
