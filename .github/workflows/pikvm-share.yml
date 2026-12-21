@@ -115,10 +115,12 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install aiohttp aiofiles passlib pyotp
-      - run: sudo apt-get update && sudo apt-get install -y nginx
-      - name: Validate actual KVMD auth modules without hardware entrypoints
+      - run: sudo apt-get update && sudo apt-get install -y nginx openssl libnss3-tools
+      - run: python -m pip install playwright==1.62.1 && python -m playwright install --with-deps chromium
+      - name: Validate KVMD auth and same-origin Chromium over TLS
         env:
           KVMD_SOURCE: ${{ github.workspace }}/private/native-kvmd
+          PIKVM_TEST_TLS: '1'
         run: python -B tests/rc13-native-auth-integration.py
   rp2040:
     runs-on: ubuntu-latest

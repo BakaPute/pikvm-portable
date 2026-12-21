@@ -38,18 +38,27 @@ def consultation(kvmd_socket, status_socket):
 
 
 @contextmanager
-def nginx(source, root, native_port, preview_port):
+def nginx(source, root, native_port, preview_port, tls=False):
     # Keep upstream location rules. Relocate package paths into the checkout
     # and direct hardware upstreams to the isolated HTTP fixture.
     upstream = source / "configs/nginx"
     native = (upstream / "kvmd.ctx-server.conf").read_text()
+    (root / "user.css").touch()
     (root / "native.conf").write_text(native.replace("/etc/kvmd/nginx", str(upstream))
-                                       .replace("/usr/share/kvmd/web", str(source / "web")))
+                                      .replace("/usr/share/kvmd/web", str(source / "web"))
+                                      .replace("/etc/kvmd/web.css", str(root / "user.css")))
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     fragment = Path(__file__).parent / "fixtures/readonly-preview.nginx.conf"
     config = root / "nginx.conf"
+    tls_config = f"""
+        ssl_certificate {root / 'server.pem'};
+        ssl_certificate_key {root / 'server.key'};
+        ssl_protocols TLSv1.2 TLSv1.3;
+    """ if tls else ""
+    scheme = "https" if tls else "http"
+    listen = f"127.0.0.1:{port} ssl" if tls else f"127.0.0.1:{port}"
     config.write_text(f"""
 pid nginx.pid;
 error_log stderr warn;
@@ -63,7 +72,8 @@ http {{
     upstream media {{ server 127.0.0.1:{native_port}; }}
     upstream portable_readonly {{ server 127.0.0.1:{preview_port}; }}
     server {{
-        listen 127.0.0.1:{port};
+        listen {listen};
+        {tls_config}
         include {root / 'native.conf'};
         include {fragment.resolve()};
     }}
@@ -73,7 +83,7 @@ http {{
     subprocess.run([*command, "-t"], check=True, timeout=10)
     with subprocess.Popen([*command, "-g", "daemon off;"]) as process:
         try:
-            yield f"http://127.0.0.1:{port}"
+            yield f"{scheme}://127.0.0.1:{port}"
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -82,7 +92,12 @@ http {{
 
 async def check_same_origin(source, root, kvmd_socket, native_port):
     status_socket = root / "status.sock"
-    frame = b'{"online":true,"soc":0,"mv":3741,"position":-2,"clicks":7}\n'
+    fresh_frame = b'{"online":true,"soc":0,"mv":3741,"position":-2,"clicks":7}\n'
+    frame = fresh_frame
+
+    def set_frame(value):
+        nonlocal frame
+        frame = value
 
     async def publish(reader, writer):
         writer.write(frame)
@@ -138,6 +153,13 @@ async def check_same_origin(source, root, kvmd_socket, native_port):
                 await request(client, "POST", origin + "/api/auth/logout")
                 await request(client, "GET", endpoint, 401)
                 await request(client, "GET", origin + "/login/")
+        if os.getenv("PIKVM_TEST_TLS") == "1":
+            from readonly_tls_browser import browser_home, check_browser
+            home = browser_home(root)
+            set_frame(fresh_frame)
+            with consultation(kvmd_socket, status_socket) as preview_port, nginx(
+                    source, root, native_port, preview_port, tls=True) as origin:
+                await check_browser(origin, home, set_frame, fresh_frame)
     print("PASS same origin: upstream KVMD 4.213 login, index, KVM, API and logout via nginx")
 
 
