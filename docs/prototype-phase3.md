@@ -1,5 +1,7 @@
 # Prototype soudé · audit SSH et migration
 
+Suite de l’audit [6fec405](https://github.com/BakaPute/pikvm-portable/commit/6fec405) — [pont V3.4 et essais](pont-v34.md) puis [préparation modulaire](deploiement-soude.md). Les sources du pont et le préparateur sont disponibles, aucun lot installé. Prochaine étape recommandée sur copie Linux, intégrer les dépendances de l’API en lecture seule et vérifier le routage de secours avant tout essai sur appareil. Conserver le service bouton34 pendant cette étape.
+
 Complément au [tableau fonctionnel RC13.2](reprise-v34.md) et au [banc de secours](../rp2040/bench/micropython-v34/README.md). Inventaire passif du 21 décembre 2026. La seule modification persistante est l'ajout d'une clé publique dédiée avec restriction des redirections et sans terminal interactif. Identité vérifiée via known_hosts, contrôle strict maintenu. Aucune intervention RP2040.
 
 ## Mesures sur le Pi

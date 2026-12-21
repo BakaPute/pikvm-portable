@@ -139,6 +139,15 @@ class VirtualBoard(unittest.TestCase):
         self.assertIn(b",-1,-1,1,0,0,", b.responses[1])
         self.assertFalse(b.cut)
 
+    def test_reboot_and_cancel(self):
+        # A normal reboot never sends ARM32. A cancelled arm must no longer cut
+        # even if a later waveform would otherwise qualify.
+        b = self.board([(350, "INFO32", ""), (5000, "PING34", ",0,0,0,0,0,-")], 5500)
+        self.assertFalse(b.cut)
+        b = self.board([(350, "ARM32", ""), (500, "CANCEL32", ""),
+                        (850, 11, 1), (950, 11, 0), (1050, 11, 1)], 1500)
+        self.assertFalse(b.cut)
+
     def test_interruption_preserves_application(self):
         payload = b"# PIKVM-APP32\npass\n"
         start = [(100, 5, 1), (1800, "BEGIN32", f",{len(payload)},{digest(payload)}"),
@@ -147,3 +156,23 @@ class VirtualBoard(unittest.TestCase):
             b = self.board(start + [(end, "END32", "")], end+50)
             self.assertEqual((b.flash/"next32.py").exists(), end == 1950)
             self.assertFalse(b.cut)
+
+    def test_virtual_hour(self):
+        events = [(t, "PING3X", ",0,10,380,210,389,-/READY") for t in range(100, 3600100, 100)]
+        board = self.board(events, 3600100)
+        self.assertEqual(len(board.responses), 36000)
+        self.assertFalse(board.cut)
+
+    def test_full_update_and_rollback_payloads(self):
+        scope = {}
+        assignments = [n for n in ast.parse(HOST.read_bytes()).body
+                       if isinstance(n, (ast.Assign, ast.AugAssign)) and ast.unparse(n).startswith("apps")]
+        exec(compile(ast.Module(assignments, []), "apps", "exec"), scope)
+        for tag in ("v34", "v32"):
+            data = scope["apps"][tag]
+            events = [(100, 5, 1), (1800, "BEGIN32", f",{len(data)},{digest(data)}"), (1820, 5, 0)]
+            events.extend((1900+i, "DATA32", f",{i},{data[i:i+32].hex()}") for i in range(0, len(data), 32))
+            board = self.board(events + [(14000, "END32", "")], 14100)
+            self.assertEqual((board.flash / "next32.py").read_bytes(), data)
+            self.assertIn(b"SAVED32,1234abcd," + digest(data).encode(), board.responses[-1])
+            self.assertFalse(board.cut)

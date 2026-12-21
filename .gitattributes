@@ -41,3 +41,8 @@ docs/materiel/revision-c/sources/*.pdf binary
 
 # Preserve original bench bytes on Windows too.
 rp2040/bench/micropython-v34/** -text
+
+# Stable byte manifests for staged RC13.2 UI files.
+web/extras/** text eol=lf
+scripts/prepare_soldered.py text eol=lf
+rp2040/pi/guard34.py text eol=lf

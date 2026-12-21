@@ -15,6 +15,10 @@ Le test crée son propre PTY et un système de fichiers fictif. Il utilise l'arr
 
 ## Contrat et limites
 
+Mesure du [job Linux #45](https://github.com/BakaPute/pikvm-portable/actions/runs/50780370959/job/156704924026) après correction, sur pseudo-terminal GitHub Actions. 120 échanges en 12,04 s, RSS 1 972 Kio, PSS 191 Kio, privé modifié 140 Kio, CPU 0,083 % d’un cœur. L’échantillon CPU correspond à environ un seul tick. Cette mesure exclut le processus de garde et ne démontre aucun gain sur ARM. Le premier refus systemctl est provoqué volontairement pour vérifier CANCEL32, suivi d’un second scénario accepté entièrement simulé.
+
+La carte virtuelle exécute aussi 36 000 réponses sur une heure de temps logique, les transferts complets V3.4 et V3.2 avec contrôle des octets candidats, l’interruption, les rebonds et le retour après absence de Linux sans armement. Cette simulation ne teste ni l’usure flash ni le démarrage physique du candidat. L’endurance en temps réel reste à mesurer.
+
 Le premier essai CI #44 a détecté une substitution trop large de os dans la simulation. La garde de test conserve read et write sur le PTY, neutralise sync et remplace systemctl. Le test exige une requête INFO32 dans les quinze échanges qui suivent le relâchement. Aucun délai artificiel ne valide une transition.
 
 - v34.c réutilise les lectures CPU, mémoire et température de telemetry.c sans interroger le périphérique vidéo. La trame ASCII se termine par un astérisque, deux chiffres hexadécimaux majuscules de somme modulo 256 et LF. Séquence de huit chiffres hexadécimaux initialisée aléatoirement, une transaction en vol. INFO32/STATE32 puis PING34/PONG34 avant PING3X toutes les 100 ms après réponse. IP locale, CPU, dixièmes de degré, RAM utilisée et totale en Mio recalculés toutes les deux secondes, séquence précédente et consigne OLED. PONG3X donne mV, SOC, position signée, clics, bouton, GP11, compteur et durées. -1/-1 indique une jauge indisponible. Le RP gère seul quadrature, rebonds et rendu.

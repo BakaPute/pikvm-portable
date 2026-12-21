@@ -12,6 +12,14 @@ import time
 
 SOURCE = Path(__file__).resolve().parents[1]
 VERSION = "0.2.0-rc.13.2"
+# Reviewed path + byte manifests. Update only after reviewing a new payload.
+EXPECTED = {
+    "web": "8e57199fdfd2efc4680209543abb6e898d7853d31d4e9b93f480b0fe8bc85dbb",
+    "iso": "a54e8efa717cbe4596b9322d62e8f19c4093539f59d159e8285d7c42e4be33c7",
+    "share": "79e99963cfadaec9e3d18c6f609270fdca0f0d8425bdce867c57e7c132f44438",
+    "wifi": "9205322386bffa51feac8feb87d1ce513528fccd9d543b2a3c36e5e5635050c5",
+    "accounts": "baa33328cecc7b8e9f817948f7ea7bdfcfd236086c8d155874c08fa5e482e4e1",
+}
 MODULES = {
     "web": ["web/extras/portable-os/*", "web/extras/portable-os/core/*",
             "web/extras/portable-os/modules/*", "scripts/pikvm-portable-api",
@@ -47,7 +55,9 @@ def manifest(module):
             if p.is_file():
                 require(p.suffix in EXTENSIONS, str(p))
                 files[p.relative_to(SOURCE).as_posix()] = sha(p)
-    return {"version": version, "module": module, "files": files}
+    data = {"version": version, "module": module, "files": files}
+    require(identity(data) == EXPECTED[module], "Manifeste source divergent " + module)
+    return data
 
 
 def verify(folder, data):
@@ -149,11 +159,11 @@ def services():
 
 
 @contextlib.contextmanager
-def writable():
+def writable(runtime=Path("/run")):
     import fcntl
     require(os.geteuid() == 0, "root requis")
     os.umask(0o077)
-    with open("/run/pikvm-portable-install.lock", "a") as lock:
+    with (runtime / "pikvm-portable-install.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         readonly()
         services()
@@ -161,10 +171,10 @@ def writable():
         require(not BASE.is_symlink() and BASE.resolve() == BASE, "Destination invalide")
         if BASE.exists():
             require(BASE.stat().st_uid == 0 and not BASE.stat().st_mode & 0o077, "Droits")
-        marker = Path("/run/pikvm-stop.lock")
+        marker = runtime / "pikvm-stop.lock"
         marker.touch(mode=0o600, exist_ok=False)
         try:
-            require(not Path("/run/pikvm-poweroff-requested").exists(), "Arrêt en cours")
+            require(not (runtime / "pikvm-poweroff-requested").exists(), "Arrêt en cours")
             subprocess.run(["/usr/bin/rw"], check=True)
             yield
         finally:
