@@ -16,6 +16,8 @@ Le job `security-native-auth` exécute aussi le parcours Chromium sur HTTPS avec
 
 Le test soumet le formulaire natif de connexion, contrôle le chargement des pages et des ressources CSS et JavaScript natives, puis ouvre l’aperçu avec la même session. Il vérifie le refus sans session, la déconnexion et l’expiration serveur d’une session courte. Il vérifie le texte « Indisponible » après chaque instantané manquant, invalide ou marqué périmé, ainsi que l’absence de commandes dans le préfixe de consultation. Ce banc reprend nginx et les fichiers officiels KVMD 4.213 sur le runner Linux. Il simule les services matériels et la télémétrie APP32. La lecture vidéo, la console interactive et une image PiKVM complète restent hors du banc.
 
+Le parcours a réussi avec nginx 1.28.3 et Chromium 151.0.7922.34. Le navigateur a négocié TLS 1.3 avec la CA temporaire. [Journal du test Chromium et KVMD](https://github.com/BakaPute/pikvm-portable/actions/runs/50821852104/job/156846155982)
+
 Branche `codex/rp2040-rev-c`. Dernier code validé `b6f4377ce2f9cf3e65793034affc8c4efb866aab`. Les [workflows #45](https://github.com/BakaPute/pikvm-portable/actions/runs/50780370959) et [#46](https://github.com/BakaPute/pikvm-portable/actions/runs/50780997963) ont réussi leurs six jobs. Sur #46, 402 tests Python par version (3.11 et 3.14), 23 tests Node et essais du pont sur PTY. À la reprise, vérifier la branche, les modifications locales et la tête distante avant toute écriture. Ne pas réinitialiser le dépôt au SHA de référence.
 
 - **Terminé.** Banc V3.4 archivé, audit du Pi et matrice RC13.2, sauvegarde privée, pont C candidat et garde, carte virtuelle et préparateur de cinq lots inactifs (67 fichiers). Une heure de temps simulé, sans validation d’endurance physique.
