@@ -14,7 +14,7 @@ SOURCE = Path(__file__).resolve().parents[1]
 VERSION = "0.2.0-rc.13.2"
 # Reviewed path + byte manifests. Update only after reviewing a new payload.
 EXPECTED = {
-    "web": "8e57199fdfd2efc4680209543abb6e898d7853d31d4e9b93f480b0fe8bc85dbb",
+    "web": "90c88f781b44f1c4984309bf6030904537fc6717dcec1482723672ba0cb8c7a9",
     "iso": "a54e8efa717cbe4596b9322d62e8f19c4093539f59d159e8285d7c42e4be33c7",
     "share": "79e99963cfadaec9e3d18c6f609270fdca0f0d8425bdce867c57e7c132f44438",
     "wifi": "9205322386bffa51feac8feb87d1ce513528fccd9d543b2a3c36e5e5635050c5",
