@@ -2,6 +2,7 @@
 import ast
 import hashlib
 from pathlib import Path
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -74,7 +75,7 @@ class Board:
     def writeto(self, addr, packet):
         raise OSError("no display")
 
-    def run(self, events):
+    def run(self, events, app=APP, external=2, boot_ok=lambda: None):
         def sleep(ms):
             self.time += ms
             while events and events[0][0] <= self.time:
@@ -93,7 +94,8 @@ class Board:
         machine = SimpleNamespace(Pin=Pins, SoftI2C=lambda **kw: self, UART=lambda *a, **kw: self,
                                   disable_irq=lambda: 0, enable_irq=lambda _: None)
         modules = dict(machine=machine, neopixel=SimpleNamespace(NeoPixel=lambda *a: self),
-                       framebuf=SimpleNamespace(FrameBuffer=lambda *a: None, MONO_VLSB=0),
+                       framebuf=SimpleNamespace(FrameBuffer=lambda *a: SimpleNamespace(
+                           fill=lambda *a: None, text=lambda *a: None), MONO_VLSB=0),
                        time=SimpleNamespace(ticks_ms=lambda: self.time, ticks_diff=lambda a,b: a-b,
                                             sleep_ms=sleep))
         hold = SimpleNamespace(value=lambda *a: self.cut.append(self.time) if a else 1)
@@ -101,16 +103,70 @@ class Board:
                                   rename=lambda a,b: (self.flash/a).rename(self.flash/b))
         scope = {"open": lambda name, mode: (self.flash/name).open(mode), "print": lambda *a: None}
         assert digest(APP.encode()) == "e6f1b4926caafeb5fc293f33fc99bbb3d6cbf8dac1dcfce014a94e9a43297f03"
-        exec(APP, scope)
+        exec(app, scope)
         with patch.dict("sys.modules", modules), patch.dict("sys.modules", os=fake_os):
             try:
-                scope["run"](hold, lambda: None, 2, digest)
+                scope["run"](hold, boot_ok, external, digest)
             except End:
                 return
         raise AssertionError("unexpected exit")
 
 
 class VirtualBoard(unittest.TestCase):
+    def test_archived_loader_consumes_unconfirmed_trial(self):
+        source = HOST.with_name("RP2040_V3_2.py").read_bytes()
+        tree = ast.parse(source)
+        boot_ok = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "boot_ok")
+        loader = compile(ast.Module([boot_ok, tree.body[-1]], []), "loader", "exec")
+        with tempfile.TemporaryDirectory() as directory:
+            flash = Path(directory)
+            stable = flash / "active32.py"
+            stable.write_bytes(b"stable")
+            (flash / "next32.py").write_bytes(b"candidate")
+            calls = []
+            os = SimpleNamespace(listdir=lambda: [entry.name for entry in flash.iterdir()],
+                                 rename=lambda old, new: (flash / old).replace(flash / new),
+                                 sync=lambda: None)
+            trial = SimpleNamespace(run=lambda *args: calls.append(args[2]))
+            active = SimpleNamespace(run=lambda *args: calls.append(args[2]))
+            with patch.dict("sys.modules", trial32=trial, active32=active):
+                for _ in range(2):
+                    exec(loader, dict(os=os, hold=None, external=0, sha=digest))
+            self.assertEqual(calls, [1, 2])
+            self.assertEqual((flash / "trial32.py").read_bytes(), b"candidate")
+            self.assertEqual(stable.read_bytes(), b"stable")
+
+    def test_oled_trial_requires_complete_raster_and_never_promotes(self):
+        sys.path.insert(0, str(HOST.parents[3] / "scripts"))
+        try:
+            from build_oled_app32 import build
+            trial = build()
+        finally:
+            sys.path.pop(0)
+        raster = bytes(range(128)) * 8
+        ping = ",0,10,380,210,389,-/READY"
+        def commands(at, bitmap):
+            return [(at + offset, "OLED32", f",{offset},{bitmap[offset:offset+32].hex()}")
+                    for offset in range(0, len(bitmap), 32)]
+        for complete in (False, True):
+            with self.subTest(complete=complete), tempfile.TemporaryDirectory() as directory:
+                board = Board(Path(directory))
+                written = []
+                def write(_, packet):
+                    written.append(bytes(packet))
+                    return len(packet)
+                board.writeto = write
+                promoted = []
+                board.run([(100, "PING3X", ping), (105, "OLEDCAP32", "")]
+                          + commands(200, raster if complete else raster[:-32])
+                          + [(1300, "OLEDEND32", "," + digest(raster)), (1450, "end", None)],
+                          app=trial, external=1, boot_ok=lambda: promoted.append(True))
+                self.assertEqual(any(b"OLEDOK32," in value for value in board.responses), complete)
+                self.assertTrue(any(b"OLEDYES32," in value for value in board.responses))
+                self.assertEqual(written.count(b"\x40" + raster[:128]), 8 if complete else 0)
+                self.assertFalse(promoted)
+                self.assertFalse(board.cut)
+
     def board(self, events, end):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

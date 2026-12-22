@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import sys
 import time
 
 SOURCE = Path("/root/PiKVM_V3_4.py")
@@ -17,11 +18,23 @@ def main():
     entry = runpy.run_path(str(SOURCE))["main"]
     namespace = entry.__globals__
     ask = namespace["ask"]
+    display = None
+    if "--oled-trial" in sys.argv:
+        sys.argv.remove("--oled-trial")
+        # The service starts Python in isolated mode. The installation is root-owned.
+        sys.path[:0] = [str(Path(__file__).resolve().parent), "/usr/local/lib/portable-original"]
+        from pikvm_oled_app32 import Display
+        display = Display(namespace["frame"])
     previous = 0.0
 
     def relay(fd, op, reply, *args):
         nonlocal previous
         fields = ask(fd, op, reply, *args)
+        if display is not None and op == "PING3X" and len(fields) == 9:
+            try:
+                display.relay(fd, args, fields)
+            except (OSError, ValueError):
+                display.pending = None
         now = time.monotonic()
         if op == "PING3X" and len(fields) == 9 and now - previous >= 1:
             previous = now
