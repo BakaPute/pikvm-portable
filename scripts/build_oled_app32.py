@@ -33,7 +33,7 @@ def build():
 
     def update(parts):""")
     replace("        nonlocal transfer, deadline", """        nonlocal transfer, deadline, paint, paint_page, paint_seq
-        nonlocal image_at
+        nonlocal image, image_at
 """.rstrip())
     replace("        if op=='INFO32':", """        if op == 'OLEDCAP32':
             if oled is not None and external == 1:
@@ -48,7 +48,7 @@ def build():
                 offset = int(parts[2])
                 block = binascii.unhexlify(parts[3])
                 if offset == 0:
-                    del image[:]
+                    image = bytearray()
                 if offset == len(image) and offset < 1024 and len(block) == 32:
                     image.extend(block)
             elif (op == 'OLEDEND32' and len(parts) == 3 and len(image) == 1024
@@ -57,7 +57,7 @@ def build():
                 paint_page = 0
                 paint_seq = seq
                 image_at = now()
-                del image[:]
+                image = bytearray()
             return
         if op=='INFO32':""")
     replace('''                try:
@@ -73,9 +73,8 @@ def build():
                     if graphic:
                         if paint_page < 8:
                             i = paint_page
-                            packet[1:] = paint[i*128:(i+1)*128]
                             cmd(oled,0x21,0,127,0x22,i,i)
-                            send(oled,packet)
+                            send(oled,b"\\x40"+paint[i*128:(i+1)*128])
                             cache[i] = None
                             paint_page += 1
                             if paint_page == 8:
