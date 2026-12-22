@@ -41,6 +41,9 @@ class Display:
         self.model = self.target = self.pending = None
         self.offset = 0
         self.ready = False
+        self.awaiting = None
+        self.received = b""
+        self.acknowledged = False
         threading.Thread(target=self.render, daemon=True).start()
 
     def render(self):
@@ -176,12 +179,23 @@ class Display:
         self.navigate(now, position, button, clicks)
         if live or hint.split("/")[-1] not in ("WAIT", "READY"):
             self.pending = None
+            self.awaiting = None
             return
         if not self.ready:
             if now >= self.next_frame and not button:
                 self.ready = self.exchange(fd, "OLEDCAP32", "OLEDYES32", .03)
                 self.next_frame = now + (0 if self.ready else 10)
             if not self.ready:
+                return
+        if self.awaiting is not None:
+            expected, deadline, page, raw = self.awaiting
+            if self.acknowledged:
+                self.awaiting = None
+                self.publish(page, raw)
+            elif now >= deadline:
+                self.awaiting = None
+                self.next_frame = now + 3
+            else:
                 return
         if now >= self.due:
             data = dict(ip=ip if ip != "Hors ligne" else None, cpu=cpu,
@@ -210,10 +224,19 @@ class Display:
             return
         self.pending = None
         self.next_frame = now + .15
-        if self.exchange(fd, "OLEDEND32", "OLEDOK32", .10, hashlib.sha256(packed).hexdigest()):
-            self.publish(page, raw)
+        packet = self.frame(f"OLEDEND32,{seq},{hashlib.sha256(packed).hexdigest()}")
+        if os.write(fd, packet) == len(packet):
+            self.received = b""
+            self.acknowledged = False
+            self.awaiting = (self.frame(f"OLEDOK32,{seq}").rstrip(b"\n"), now + 2, page, raw)
         else:
             self.next_frame = now + 3
+
+    def observe(self, chunk):
+        if self.awaiting is not None and not self.acknowledged:
+            *lines, self.received = (self.received + chunk).split(b"\n")
+            self.acknowledged = self.awaiting[0] in lines
+            self.received = self.received[-128:]
 
     def exchange(self, fd, op, reply, timeout, *args):
         seq = secrets.token_hex(4)

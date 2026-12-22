@@ -25,6 +25,18 @@ def main():
         sys.path[:0] = [str(Path(__file__).resolve().parent), "/usr/local/lib/portable-original"]
         from pikvm_oled_app32 import Display
         display = Display(namespace["frame"])
+        original_os = namespace["os"]
+
+        class ObservedSerial:
+            def __getattr__(self, name):
+                return getattr(original_os, name)
+
+            def read(self, fd, size):
+                chunk = original_os.read(fd, size)
+                display.observe(chunk)
+                return chunk
+
+        namespace["os"] = ObservedSerial()
     previous = 0.0
 
     def relay(fd, op, reply, *args):

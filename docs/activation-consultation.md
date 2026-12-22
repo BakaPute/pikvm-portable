@@ -1,6 +1,21 @@
 # Consultation Portable OS sur le prototype soudé
 
-## Préparation de l’essai OLED physique RC13.2
+## Premier essai OLED physique RC13.2
+
+Le RP2040 a confirmé le transfert intégral de l’APP32 par `SAVED32` et le SHA-256 du paquet. Avant l’arrêt, le service a relevé `application=2`, HOLD haut, GP11 bas et l’absence d’armement. L’arrêt V3.4 a été demandé après vérification des volumes en lecture seule, du lecteur ISO éjecté et de l’absence de transfert. Le propriétaire a rallumé après extinction. Le nouveau démarrage SSH a confirmé `application=1`, avec télémétrie UART et batterie disponibles. Le propriétaire a confirmé le graphisme RC13.2, la rotation et l’appui. Il a aussi observé une latence sensible et des retours ponctuels à l’écran texte.
+
+Sur le vrai écran, l’écriture des huit pages d’une trame a pris 291 ms après la fin du transfert de la trame, sur deux essais. Le relais avait initialement abandonné après 100 ms. Le Pi lit maintenant l’acquittement au fil des lectures du service V3.4. Il publie la trame uniquement après confirmation par le RP2040, sans attendre dans la boucle des gestes d’arrêt. Le lecteur de l’API du miroir a reçu une trame de 128 × 64 et HTTPS a refusé la même route sans session. La session Chrome précédente a expiré après le redémarrage. Le délai de bout en bout et la fréquence du repli après correction restent à qualifier. Les fichiers du relais remplacés lors de cette correction et leurs empreintes sont sauvegardés dans `before-async-ack/` sous le dossier du paquet.
+
+Le candidat est toujours en essai. Aucun appel de promotion et aucun second cycle électrique n’ont été réalisés.
+
+### Avant la promotion
+
+1. Qualifier la latence et la tenue du graphisme lors d’une utilisation normale. Puis planifier un arrêt sécurisé de l’essai et un autre rallumage. Vérifier le retour physique à l’affichage V3.4, `application=2`, le maintien et la télémétrie. Ce second cycle vérifie le retour réel de la carte, au-delà de la logique du chargeur archivé.
+2. Sur carte isolée du Pi et de la batterie, sauvegarder en privé et par relecture `main.py` et le véritable `active32.py` V3.4, avec empreintes et copie hors Pi. Rejouer la restauration sur carte isolée avec MicroPython et les fichiers vérifiés. Garder le moyen d’ouvrir Thonny et l’alimentation indépendante à disposition. En cas d’essai bloquant, attendre la fin d’un arrêt Linux indépendant avant d’isoler ou de réinitialiser la carte.
+3. Préparer une variante de promotion explicite liée au SHA-256 du candidat et conditionnée à la vérification effective de l’écran, de l’UART et de la récupération. Le relais du firmware devra rester disponible après un démarrage persistant `application=2`. Placer la V3.4 de secours dans un emplacement vérifié que `boot_ok()` ne remplace pas. Le chargeur actuel écrase `active32.py` lors de la promotion et ne propose pas de restauration distante garantie si la liaison UART disparaît.
+4. Après un essai du chemin complet de retour, promouvoir dans une fenêtre distincte, vérifier le démarrage sécurisé persistant puis vérifier la procédure de retour à V3.4. Conserver les protections GP2 et GP11, les gardes stockage et l’exclusion UART à chaque étape.
+
+### Préparation initiale
 
 Le Pi exécute le relais OLED RC13.2 dans le processus V3.4 qui possède déjà l’UART. Le script V3.4 d’origine reste intact. Le relais attend une réponse du candidat avec OLED détecté avant d’envoyer des images. Il publie un miroir de 128 × 64 seulement après confirmation de l’écriture de l’image par le RP2040. La télémétrie V3.4 est fraîche après installation, SSH, KVMD et nginx sont actifs et les réponses locales HTTPS restent 200 pour la connexion, 302 pour `/legacy/` et 401 pour l’API du miroir sans session. Aucune trame n’est publiée avec l’application physique actuelle. Les montages racine, démarrage et MSD ont été remis en lecture seule.
 
@@ -15,7 +30,7 @@ Le lot utilise le moteur graphique RC13.2 et le format du banc `oled_lab`. La ro
 3. Vérifier de nouveau les conditions de l’arrêt sécurisé. Rallumer au bouton uniquement après l’arrêt complet et la coupure effective. Vérifier la télémétrie, la frame confirmée et le miroir authentifié. Faire confirmer l’image sur l’OLED physique, le sens de rotation, les appuis et le rendu des données par le propriétaire.
 4. Cet essai ne promeut jamais le candidat. Avec le chargeur archivé, `next32.py` devient `trial32.py`, tandis que `active32.py` reste intact. Le prochain démarrage électrique sûr reprend l’application stable. Si la liaison ne répond plus au premier démarrage, arrêter d’abord Linux indépendamment et attendre la fin effective de l’arrêt avant d’isoler ou de réinitialiser la carte. Garder le [secours Thonny sur carte isolée](reprise-v34.md) disponible. La version installée de `main.py` et la durabilité du renommage n’ont pas été vérifiées sur la flash de la carte. Toute promotion persistante attend ces contrôles.
 
-Le chargeur archivé a été exécuté hors matériel sur deux démarrages successifs avec vérification des octets de l’application stable. Le banc virtuel V3.4 a refusé une image OLED partielle et acquitté une image complète sans appeler `boot_ok()` ni abaisser HOLD. Sur le Pi, le format du miroir et la lecture de l’API MSD native ont été contrôlés avec des lectures locales. Le candidat reste sur le Pi, prêt pour la fenêtre de transfert. L’application du RP2040 et les fonctions Web restantes n’ont pas été modifiées pendant ce lot.
+Le chargeur archivé a été exécuté hors matériel sur deux démarrages successifs avec vérification des octets de l’application stable. Le banc virtuel V3.4 a refusé une image OLED partielle et acquitté une image complète sans appeler `boot_ok()` ni abaisser HOLD. Sur le Pi, le format du miroir et la lecture de l’API MSD native ont été contrôlés avec des lectures locales avant le transfert.
 
 ## Application historique restaurée
 

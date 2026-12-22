@@ -2,7 +2,7 @@
 
 À la reprise, lire le [journal de la reprise sur le prototype](docs/activation-consultation.md) puis la [méthode SSH](docs/prototype-phase3.md#accès-ssh-existant). Vérifier l’état des services et les sauvegardes avant d’ouvrir une nouvelle fenêtre de maintenance.
 
-Pour l’OLED physique, reprendre à la fenêtre de transfert décrite dans le journal. Le relais est installé sur le Pi et l’essai APP32 est préparé sur disque. Le transfert requiert l’appui du propriétaire. Ne promouvoir le candidat qu’après avoir qualifié la récupération sur la carte.
+Pour l’OLED physique, reprendre au premier essai décrit dans le journal. La carte fonctionne en mode essai et conserve V3.4 dans son emplacement stable. Qualifier la latence et le retour réel à V3.4 avant toute promotion.
 
 ## Synchronisation GitHub
 
