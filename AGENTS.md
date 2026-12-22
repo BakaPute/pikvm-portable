@@ -2,7 +2,7 @@
 
 À la reprise, lire le [journal de la reprise sur le prototype](docs/activation-consultation.md) puis la [méthode SSH](docs/prototype-phase3.md#accès-ssh-existant). Vérifier l’état des services et les sauvegardes avant d’ouvrir une nouvelle fenêtre de maintenance.
 
-Pour l’OLED physique, reprendre au premier essai décrit dans le journal. La carte fonctionne en mode essai et conserve V3.4 dans son emplacement stable. Qualifier la latence et le retour réel à V3.4 avant toute promotion.
+Pour l’OLED physique, reprendre au lot de réactivité décrit dans le journal. La carte conserve V3.4 dans son emplacement stable. Qualifier le candidat à navigation locale et le retour réel à V3.4 avant toute promotion.
 
 ## Synchronisation GitHub
 

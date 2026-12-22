@@ -95,7 +95,8 @@ class Board:
                                   disable_irq=lambda: 0, enable_irq=lambda _: None)
         modules = dict(machine=machine, neopixel=SimpleNamespace(NeoPixel=lambda *a: self),
                        framebuf=SimpleNamespace(FrameBuffer=lambda *a: SimpleNamespace(
-                           fill=lambda *a: None, text=lambda *a: None), MONO_VLSB=0),
+                           fill=lambda *a: None, fill_rect=lambda *a: None,
+                           text=lambda *a: None), MONO_VLSB=0),
                        time=SimpleNamespace(ticks_ms=lambda: self.time, ticks_diff=lambda a,b: a-b,
                                             sleep_ms=sleep))
         hold = SimpleNamespace(value=lambda *a: self.cut.append(self.time) if a else 1)
@@ -113,6 +114,32 @@ class Board:
 
 
 class VirtualBoard(unittest.TestCase):
+    def test_local_oled_updates_without_uart_and_keeps_shutdown_guard(self):
+        sys.path.insert(0, str(HOST.parents[3] / "scripts"))
+        try:
+            from build_local_oled_app32 import build
+            trial = build()
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as directory:
+            board = Board(Path(directory))
+            writes = []
+            def write(_, packet):
+                if packet[0] == 0x40:
+                    writes.append((board.time, len(packet)))
+                return len(packet)
+            board.writeto = write
+            promoted = []
+            board.run([(305, 4, 1), (310, 3, 1), (315, 4, 0), (320, 3, 0),
+                       (700, "ARM32", ""), (1100, 11, 1), (1200, 11, 0),
+                       (1300, 11, 1), (1550, "end", None)],
+                      app=trial, external=1, boot_ok=lambda: promoted.append(True))
+            reaction = [tick for tick, size in writes if 320 <= tick < 350 and size <= 49]
+            self.assertTrue(reaction)
+            self.assertFalse(promoted)
+            self.assertEqual(len(board.cut), 1)
+            self.assertGreaterEqual(board.cut[0], 1460)
+
     def test_archived_loader_consumes_unconfirmed_trial(self):
         source = HOST.with_name("RP2040_V3_2.py").read_bytes()
         tree = ast.parse(source)
