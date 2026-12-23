@@ -1,0 +1,756 @@
+#!/usr/bin/env python3
+"""Service de l'interface Portable : réglages du Pi et Wi-Fi.
+
+Écoute sur un socket Unix réservé à nginx, derrière la connexion PiKVM.
+"""
+import contextlib
+import fcntl
+import grp
+import hashlib
+import http.client
+import json
+import os
+import re
+import shutil
+import socket
+import socketserver
+import subprocess
+import tempfile
+import threading
+import time
+import zoneinfo
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+import yaml
+
+IFACE = 'wlan0'
+RUN = Path('/run/portable')
+CTRL = Path('/run/wpa_supplicant')
+CONF = Path(f'/etc/wpa_supplicant/wpa_supplicant-{IFACE}.conf')
+UNIT = f'wpa_supplicant@{IFACE}.service'
+STORE = Path('/etc/kvmd/portable.json')
+VIDEO = Path('/etc/kvmd/override.d/0100-portable.yaml')
+EXTRAS = Path('/usr/share/kvmd/extras')
+REGDOM = Path('/etc/conf.d/wireless-regdom')
+LOCALTIME = Path('/etc/localtime')
+HOSTNAME = Path('/etc/hostname')
+KVMD = '/run/kvmd/kvmd.sock'
+CONFIRM = 300  # secondes pour confirmer un nouveau réseau
+SERVICES = {'webterm': 'kvmd-webterm.service', 'vnc': 'kvmd-vnc.service'}
+BUILTIN = {'webterm': {'name': 'Terminal', 'settings': [
+    {'key': 'fontSize', 'label': 'Taille du texte', 'type': 'number', 'min': 10, 'max': 28, 'default': 15, 'unit': 'px'},
+    {'key': 'theme', 'label': 'Couleurs', 'type': 'select', 'default': 'portable', 'options': [
+        ['portable', "Assorties à l'interface"], ['black', 'Noir'], ['green', 'Vert sur noir'], ['light', 'Clair']]},
+    {'key': 'cursorStyle', 'label': 'Curseur', 'type': 'select', 'default': 'block', 'options': [
+        ['block', 'Bloc'], ['bar', 'Barre'], ['underline', 'Souligné']]},
+    {'key': 'cursorBlink', 'label': 'Curseur clignotant', 'type': 'switch', 'default': True},
+    {'key': 'scrollback', 'label': 'Lignes gardées en mémoire', 'type': 'number', 'min': 200, 'max': 20000, 'default': 2000},
+]}}
+
+
+class Refus(Exception):
+    """Erreur à montrer telle quelle à l'utilisateur."""
+
+
+def run(*args, data=None, timeout=30):
+    return subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout, check=False)
+
+
+def need(ok, message):
+    if not ok:
+        raise Refus(message)
+
+
+# ===== Écriture sur la carte (système en lecture seule) =====
+
+WRITE = threading.RLock()
+
+
+def readonly():
+    for line in Path('/proc/mounts').read_text().splitlines():
+        fields = line.split()
+        if fields[1] == '/':
+            state = 'ro' in fields[3].split(',')
+    return state
+
+
+@contextlib.contextmanager
+def writable():
+    with WRITE, open(RUN / 'rw.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        was_ro = readonly()
+        if was_ro:
+            need(run('rw').returncode == 0, "Impossible d'écrire sur la carte SD")
+        try:
+            yield
+        finally:
+            os.sync()
+            for _ in range(10 if was_ro else 0):
+                if run('ro').returncode == 0:
+                    break
+                time.sleep(1)
+
+
+def write(path, text, mode=0o644):
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.portable-')
+    try:
+        with os.fdopen(fd, 'w') as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+# ===== Réglages des modules =====
+
+def store():
+    try:
+        return json.loads(STORE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def schemas():
+    result = json.loads(json.dumps(BUILTIN))
+    for path in sorted(EXTRAS.glob('*/manifest.yaml')):
+        try:
+            data = yaml.safe_load(path.read_text())
+            fields = [f for f in data.get('settings') or [] if isinstance(f, dict) and f.get('key') and f.get('type')]
+            if fields:
+                module = re.sub(r'[^a-zA-Z0-9_]+', '_', path.parent.name)
+                result[module] = {'name': str(data.get('name', module)), 'settings': fields}
+        except (OSError, yaml.YAMLError, AttributeError):
+            continue
+    return result
+
+
+def module_state(module, schema, saved):
+    values = {f['key']: f.get('default') for f in schema['settings']}
+    values.update({k: v for k, v in saved.get(module, {}).items() if k in values})
+    return {**schema, 'values': values}
+
+
+def modules():
+    saved = store().get('modules', {})
+    return {m: module_state(m, s, saved) for m, s in schemas().items()}
+
+
+def check_value(field, value):
+    kind = field['type']
+    if kind == 'switch':
+        need(isinstance(value, bool), 'Valeur invalide')
+    elif kind == 'number':
+        need(isinstance(value, int) and not isinstance(value, bool)
+             and field.get('min', value) <= value <= field.get('max', value), f"{field.get('label', 'Valeur')} : hors limites")
+    elif kind == 'select':
+        need(value in [o[0] if isinstance(o, list) else o for o in field.get('options', [])], 'Choix inconnu')
+    else:
+        need(isinstance(value, str) and len(value) <= 200, 'Texte trop long')
+
+
+def set_module(data):
+    module, key, value = data.get('id'), data.get('key'), data.get('value')
+    schema = schemas().get(module)
+    need(schema, 'Module inconnu')
+    field = next((f for f in schema['settings'] if f['key'] == key), None)
+    need(field, 'Réglage inconnu')
+    check_value(field, value)
+    with WRITE:
+        saved = store()
+        saved.setdefault('modules', {}).setdefault(module, {})[key] = value
+        with writable():
+            write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
+    return modules()[module]
+
+
+# ===== Système =====
+
+def unit_state(unit):
+    if run('systemctl', 'cat', unit).returncode:
+        return None
+    return run('systemctl', 'is-enabled', unit).stdout.strip() == 'enabled'
+
+
+def regdom():
+    try:
+        lines = REGDOM.read_text().splitlines()
+    except OSError:
+        return None
+    found = [re.match(r'^(#?)\s*WIRELESS_REGDOM="(\w\w)"', line) for line in lines]
+    return {'value': next((m[2] for m in found if m and not m[1]), ''),
+            'options': sorted({m[2] for m in found if m and m[2] != '00'})}
+
+
+def power_save():
+    if not shutil.which('iw'):
+        return None
+    out = run('iw', 'dev', IFACE, 'get', 'power_save').stdout
+    return True if 'on' in out.split() else False if 'off' in out.split() else None
+
+
+def video():
+    if not VIDEO.parent.is_dir():
+        return None
+    try:
+        data = yaml.safe_load(VIDEO.read_text())['kvmd']['streamer']
+        return {k: v['default'] for k, v in data.items()}
+    except (OSError, yaml.YAMLError, KeyError, TypeError):
+        return {}
+
+
+def system():
+    try:
+        zone = str(LOCALTIME.resolve()).split('/zoneinfo/')[1]
+    except (IndexError, OSError):
+        zone = 'UTC'
+    return {'hostname': socket.gethostname(), 'timezone': zone,
+            'timezones': sorted({zone} | {z for z in zoneinfo.available_timezones() if '/' in z and not z.startswith(('Etc/', 'posix/', 'right/'))} | {'UTC'}),
+            'services': {k: v for k, v in ((k, unit_state(u)) for k, u in SERVICES.items()) if v is not None},
+            'regdom': regdom(), 'power_save': power_save(), 'video': video(),
+            'kvmd': run('pacman', '-Q', 'kvmd').stdout.strip().removeprefix('kvmd ') if shutil.which('pacman') else ''}
+
+
+def set_system(data):
+    if 'hostname' in data:
+        name = str(data['hostname']).strip()
+        need(re.fullmatch(r'[a-zA-Z0-9]([a-zA-Z0-9-]{0,30}[a-zA-Z0-9])?', name), 'Nom invalide : lettres, chiffres et tirets seulement (32 au plus)')
+        with writable():
+            write(HOSTNAME, name + '\n')
+        socket.sethostname(name)
+    elif 'timezone' in data:
+        zone = str(data['timezone'])
+        need(zone in zoneinfo.available_timezones() and Path('/usr/share/zoneinfo', zone).is_file(), 'Fuseau horaire inconnu')
+        with writable():
+            tmp = LOCALTIME.with_name('.portable-localtime')
+            tmp.unlink(missing_ok=True)
+            tmp.symlink_to(f'/usr/share/zoneinfo/{zone}')
+            os.replace(tmp, LOCALTIME)
+    elif 'service' in data:
+        unit = SERVICES.get(data['service'])
+        need(unit and isinstance(data.get('enabled'), bool), 'Service inconnu')
+        with writable():
+            result = run('systemctl', 'enable' if data['enabled'] else 'disable', '--now', unit, timeout=60)
+        need(result.returncode == 0, 'Le service a refusé le changement')
+    elif 'regdom' in data:
+        info = regdom()
+        need(info and data['regdom'] in info['options'], 'Pays inconnu')
+        text = re.sub(r'(?m)^(WIRELESS_REGDOM=)', r'#\1', REGDOM.read_text())
+        text = re.sub(rf'(?m)^#\s*(WIRELESS_REGDOM="{data["regdom"]}")', r'\1', text, count=1)
+        with writable():
+            write(REGDOM, text)
+    elif 'power_save' in data:
+        need(isinstance(data['power_save'], bool) and power_save() is not None, 'Réglage indisponible')
+        set_power_save(data['power_save'])
+        with WRITE:
+            saved = store()
+            saved['power_save'] = data['power_save']
+            with writable():
+                write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
+    else:
+        raise Refus('Réglage inconnu')
+    return system()
+
+
+def set_power_save(value):
+    need(run('iw', 'dev', IFACE, 'set', 'power_save', 'on' if value else 'off').returncode == 0, 'La carte Wi-Fi a refusé le réglage')
+
+
+def set_video(data):
+    limits = {'desired_fps': (1, 120), 'h264_bitrate': (25, 20000), 'h264_gop': (0, 60)}
+    need(video() is not None, 'Réglage indisponible sur cette version de PiKVM')
+    values = {k: data[k] for k in limits if k in data}
+    need(values and all(type(v) is int and limits[k][0] <= v <= limits[k][1] for k, v in values.items()), 'Valeur vidéo hors limites')
+    text = '# Écrit par l\'interface Portable (Réglages > KVM)\n' + yaml.safe_dump(
+        {'kvmd': {'streamer': {k: {'default': v} for k, v in values.items()}}})
+    with writable():
+        previous = VIDEO.read_text() if VIDEO.exists() else None
+        write(VIDEO, text)
+        # Une configuration refusée empêcherait KVMD de démarrer : on la valide.
+        try:
+            valid = run('kvmd', '--dump-config', timeout=90).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            valid = False
+        if not valid:
+            if previous is None:
+                VIDEO.unlink()
+            else:
+                write(VIDEO, previous)
+    need(valid, 'PiKVM a refusé ces valeurs, rien n\'a été changé')
+    return video()
+
+
+class UnixHTTP(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(15)
+        self.sock.connect(KVMD)
+
+
+def set_password(data):
+    user, old, new = (str(data.get(k, '')) for k in ('user', 'old', 'new'))
+    need(re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}', user), "Nom d'utilisateur invalide")
+    need(re.fullmatch(r'[\x21-\x7e]([\x20-\x7e]{6,126})[\x21-\x7e]', new), 'Nouveau mot de passe : 8 caractères au moins, sans accent')
+    need(re.fullmatch(r'[\x20-\x7e]+', old), 'Mot de passe actuel refusé')
+    conn = UnixHTTP('localhost')
+    try:
+        conn.request('GET', '/auth/check', headers={'X-KVMD-User': user, 'X-KVMD-Passwd': old})
+        status = conn.getresponse().status
+    finally:
+        conn.close()
+    if status != 200:
+        time.sleep(2)
+        raise Refus('Mot de passe actuel refusé. Si la double authentification est active, ajoute le code à la fin.')
+    with writable():
+        result = run('kvmd-htpasswd', 'set', '-i', user, data=new + '\n', timeout=60)
+    need(result.returncode == 0, "PiKVM a refusé ce mot de passe, l'ancien reste valable")
+    return {}
+
+
+def action(data):
+    command = {'restart-kvmd': ('restart', 'kvmd.service'), 'reboot': ('reboot',)}.get(data.get('name'))
+    need(command, 'Action inconnue')
+    threading.Timer(1, lambda: run('systemctl', *command, timeout=120)).start()
+    return {}
+
+
+# ===== Wi-Fi =====
+
+def unescape(text):
+    """Décode les SSID tels que wpa_supplicant les affiche."""
+    table = {'n': b'\n', 'r': b'\r', 't': b'\t', 'e': b'\x1b', '"': b'"', '\\': b'\\'}
+    out = b''
+    for part in re.finditer(r'\\x([0-9a-fA-F]{2})|\\(.)|([^\\]+)', text):
+        out += bytes.fromhex(part[1]) if part[1] else table.get(part[2], b'') if part[2] else part[3].encode()
+    return out.decode('utf-8', 'replace')
+
+
+def fields(text):
+    return dict(line.split('=', 1) for line in text.splitlines() if '=' in line)
+
+
+class Wifi:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.counter = 0
+        self.problem = 'Préparation du Wi-Fi…'
+        self.job = {'state': 'idle'}
+        self.confirmed = threading.Event()
+
+    # --- Dialogue avec wpa_supplicant ---
+
+    @contextlib.contextmanager
+    def channel(self, timeout=10):
+        with self.lock:
+            self.counter += 1
+            path = RUN / f'wpa-{self.counter}'
+        path.unlink(missing_ok=True)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            try:
+                sock.bind(str(path))
+                sock.settimeout(timeout)
+                sock.connect(str(CTRL / IFACE))
+                yield sock
+            except (OSError, TimeoutError) as error:
+                raise Refus('Le service Wi-Fi du Pi ne répond pas') from error
+            finally:
+                path.unlink(missing_ok=True)
+
+    def ask(self, command):
+        with self.channel() as sock:
+            sock.send(command.encode())
+            return sock.recv(65536).decode('utf-8', 'replace').rstrip('\n')
+
+    def do(self, command, message='Le service Wi-Fi a refusé la commande'):
+        need(self.ask(command) == 'OK', message)
+
+    # --- Préparation ---
+
+    def prepare(self):
+        """Ouvre le canal de commande, absent d'une image PiKVM neuve."""
+        try:
+            if not CONF.exists():
+                self.problem = "Le Wi-Fi n'est pas configuré par PiKVM sur cet appareil"
+                return
+            text = CONF.read_text()
+            missing = [line for key, line in (('ctrl_interface', f'ctrl_interface={CTRL}'), ('update_config', 'update_config=1'))
+                       if not re.search(rf'(?m)^\s*{key}\s*=', text)]
+            if missing:
+                self.enable(text, '\n'.join(missing) + '\n' + text)
+            for _ in range(60):
+                if self.alive():
+                    break
+                time.sleep(1)
+            need(self.alive(), 'Le service Wi-Fi du Pi ne répond pas')
+            self.recover()
+            self.problem = ''
+        except (Refus, OSError, subprocess.SubprocessError) as error:
+            self.problem = str(error)
+            print('Wi-Fi:', error, flush=True)
+
+    def alive(self):
+        try:
+            return self.ask('PING') == 'PONG'
+        except Refus:
+            return False
+
+    def enable(self, old, new):
+        backup = CONF.with_name(CONF.name + '.portable-orig')
+        with writable():
+            if not backup.exists():
+                write(backup, old, 0o600)
+            write(CONF, new, 0o600)
+        pid = int(run('systemctl', 'show', '-P', 'MainPID', UNIT).stdout.strip() or 0)
+        if pid:
+            os.kill(pid, 1)  # Relit la configuration sans arrêter le service
+            deadline = time.monotonic() + 45
+            while time.monotonic() < deadline:
+                time.sleep(1)
+                if self.alive() and self.status().get('wpa_state') == 'COMPLETED':
+                    return
+        with writable():
+            write(CONF, old, 0o600)
+        run('systemctl', 'restart', UNIT, timeout=60)
+        raise Refus("Le Wi-Fi n'a pas accepté la gestion à distance. L'ancienne configuration a été remise.")
+
+    def recover(self):
+        """Service relancé pendant un essai : retour au réseau précédent."""
+        pending = RUN / 'pending.json'
+        if pending.exists():
+            data = json.loads(pending.read_text())
+            self.rollback(data['previous'], data['new'] if data['added'] else None)
+
+    # --- Lecture ---
+
+    def status(self):
+        return fields(self.ask('STATUS'))
+
+    def networks(self):
+        rows = []
+        for line in self.ask('LIST_NETWORKS').splitlines()[1:]:
+            parts = line.split('\t')
+            if len(parts) >= 4:
+                priority = self.ask(f'GET_NETWORK {parts[0]} priority')
+                rows.append({'id': int(parts[0]), 'ssid': unescape(parts[1]), 'current': '[CURRENT]' in parts[3],
+                             'open': self.ask(f'GET_NETWORK {parts[0]} key_mgmt') == 'NONE',
+                             'hidden': self.ask(f'GET_NETWORK {parts[0]} scan_ssid') == '1',
+                             'priority': int(priority) if re.fullmatch(r'-?\d+', priority) else 0})
+        return sorted(rows, key=lambda n: -n['priority'])
+
+    def state(self):
+        if self.problem:
+            return {'problem': self.problem}
+        status = self.status()
+        signal = fields(self.ask('SIGNAL_POLL'))
+        online = status.get('wpa_state') == 'COMPLETED'
+        number = lambda key: int(signal[key]) if re.fullmatch(r'-?\d+', signal.get(key, '')) else None
+        job = dict(self.job)
+        if time.monotonic() - job.pop('ended', time.monotonic()) > (60 if job['state'] == 'done' else 600):
+            job = {'state': 'idle'}
+        if 'until' in job:
+            job['remaining'] = max(0, int(job.pop('until') - time.monotonic()))
+        return {'problem': '', 'job': job, 'networks': self.networks(), 'status': {
+            'online': online, 'ssid': unescape(status.get('ssid', '')) if online else '', 'ip': status.get('ip_address', ''),
+            'gateway': self.gateway(), 'signal': number('RSSI'), 'speed': number('LINKSPEED'), 'frequency': number('FREQUENCY')}}
+
+    def gateway(self):
+        words = run('ip', '-4', 'route', 'show', 'default', 'dev', IFACE).stdout.split()
+        return words[words.index('via') + 1] if 'via' in words else ''
+
+    def scan(self):
+        self.free()
+        with self.channel(15) as sock:
+            sock.send(b'ATTACH')
+            sock.recv(4096)
+            # TYPE=ONLY : la recherche ne provoque jamais de changement de réseau.
+            sock.send(b'SCAN TYPE=ONLY')
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                event = sock.recv(4096).decode('utf-8', 'replace')
+                need(event.strip() != 'FAIL', 'La recherche a échoué')
+                if 'CTRL-EVENT-SCAN-RESULTS' in event or 'CTRL-EVENT-SCAN-FAILED' in event:
+                    break
+            sock.send(b'DETACH')
+        best = {}
+        for line in self.ask('SCAN_RESULTS').splitlines()[1:]:
+            parts = line.split('\t')
+            ssid = unescape(parts[4]) if len(parts) > 4 else ''
+            if not ssid.strip('\0'):
+                continue
+            flags = parts[3]
+            security = ('wpa23' if 'PSK' in flags and 'SAE' in flags else 'wpa3' if 'SAE' in flags else 'wpa2' if 'PSK' in flags
+                        else 'unsupported' if re.search('EAP|WEP|OWE', flags) else 'open')
+            if ssid not in best or int(parts[2]) > best[ssid]['signal']:
+                best[ssid] = {'ssid': ssid, 'signal': int(parts[2]), 'frequency': int(parts[1]), 'security': security}
+        return sorted(best.values(), key=lambda n: -n['signal'])
+
+    # --- Modifications ---
+
+    def free(self):
+        need(not self.problem, self.problem)
+        need(self.job['state'] not in ('connecting', 'confirm'), 'Un changement de réseau est déjà en cours')
+
+    def save(self):
+        self.do('ENABLE_NETWORK all')
+        with writable():
+            answer = self.ask('SAVE_CONFIG')
+            with contextlib.suppress(OSError):
+                os.chmod(CONF, 0o600)
+        need(answer == 'OK', "La configuration Wi-Fi n'a pas pu être enregistrée")
+
+    def add(self, data):
+        ssid, password = str(data.get('ssid', '')), str(data.get('password', ''))
+        security = data.get('security', 'wpa2')
+        need(1 <= len(ssid.encode()) <= 32 and ssid.isprintable(), 'Nom de réseau invalide')
+        need(security in ('open', 'wpa2', 'wpa23', 'wpa3'), "Ce type de sécurité n'est pas pris en charge")
+        if security != 'open':
+            need(re.fullmatch(r'[\x20-\x7e]{8,63}', password), 'Le mot de passe Wi-Fi doit faire 8 à 63 caractères, sans accent')
+        options = [('ssid', ssid.encode().hex()), ('priority', '0')]
+        if data.get('hidden'):
+            options.append(('scan_ssid', '1'))
+        if security == 'open':
+            options.append(('key_mgmt', 'NONE'))
+        elif security == 'wpa3':
+            options += [('key_mgmt', 'SAE'), ('ieee80211w', '2'), ('psk', f'"{password}"')]
+        else:
+            options.append(('psk', hashlib.pbkdf2_hmac('sha1', password.encode(), ssid.encode(), 4096, 32).hex()))
+            options += [('key_mgmt', 'WPA-PSK WPA-PSK-SHA256'), ('ieee80211w', '1')] if security == 'wpa23' else [('key_mgmt', 'WPA-PSK')]
+        new = self.ask('ADD_NETWORK')
+        need(new.isdigit(), "Impossible d'ajouter le réseau")
+        try:
+            if security == 'wpa3':
+                self.do('SET sae_pwe 2')
+            for key, value in options:
+                self.do(f'SET_NETWORK {new} {key} {value}', f'Réglage {key} refusé par la carte Wi-Fi')
+        except Refus:
+            self.ask(f'REMOVE_NETWORK {new}')
+            raise
+        return int(new)
+
+    def replace_same(self, new):
+        """Un réseau enregistré deux fois : le nouveau hérite de la priorité."""
+        rows = self.networks()
+        ssid = next(n['ssid'] for n in rows if n['id'] == new)
+        for old in rows:
+            if old['ssid'] == ssid and old['id'] != new:
+                self.ask(f'SET_NETWORK {new} priority {old["priority"]}')
+                self.do(f'REMOVE_NETWORK {old["id"]}')
+
+    def remember(self, data):
+        with self.lock:
+            self.free()
+            need(not any(n['current'] and n['ssid'] == data.get('ssid') for n in self.networks()),
+                 'Ce réseau est utilisé en ce moment, son mot de passe fonctionne déjà')
+            new = self.add(data)
+            self.replace_same(new)
+            self.save()
+        return self.state()
+
+    def find(self, data):
+        row = next((n for n in self.networks() if n['id'] == data.get('id') and n['ssid'] == data.get('ssid')), None)
+        need(row, 'Réseau introuvable, recharge la page')
+        return row
+
+    def forget(self, data):
+        with self.lock:
+            self.free()
+            row = self.find(data)
+            need(not row['current'], "Le Pi utilise ce réseau. Connecte-le d'abord à un autre.")
+            self.do(f'REMOVE_NETWORK {row["id"]}')
+            self.save()
+        return self.state()
+
+    def order(self, data):
+        with self.lock:
+            self.free()
+            ids = data.get('ids')
+            need(isinstance(ids, list) and sorted(ids) == sorted(n['id'] for n in self.networks()), 'La liste a changé, recharge la page')
+            for rank, network in enumerate(reversed(ids)):
+                self.do(f'SET_NETWORK {network} priority {rank}')
+            self.save()
+        return self.state()
+
+    def connect(self, data):
+        with self.lock:
+            self.free()
+            added = 'id' not in data
+            row = None if added else self.find(data)
+            current = next((n for n in self.networks() if n['current']), None)
+            need(not (current and self.status().get('wpa_state') == 'COMPLETED' and current['ssid'] == data.get('ssid')),
+                 'Le Pi est déjà connecté à ce réseau')
+            new = self.add(data) if added else row['id']
+            previous = current['id'] if current else None
+            self.confirmed.clear()
+            write(RUN / 'pending.json', json.dumps({'previous': previous, 'new': new, 'added': added}), 0o600)
+            self.job = {'state': 'connecting', 'ssid': data['ssid'], 'previous': current['ssid'] if current else ''}
+            threading.Thread(target=self.switch, args=(previous, new, added), daemon=True).start()
+        return self.state()
+
+    def switch(self, previous, new, added):
+        ssid = self.job['ssid']
+        back = self.job['previous']
+        try:
+            time.sleep(1.5)  # Laisse partir la réponse
+            self.do(f'SELECT_NETWORK {new}')
+            self.wait_link(new)
+            address = self.wait_address()
+            if previous is not None:
+                self.job = {'state': 'confirm', 'ssid': ssid, 'previous': back, 'ip': address, 'until': time.monotonic() + CONFIRM}
+                need(self.confirmed.wait(CONFIRM), f"Personne n'a pu joindre le Pi sur « {ssid} »")
+            if added:
+                self.replace_same(new)
+            self.save()
+            self.job = {'state': 'done', 'ssid': ssid, 'message': f'Connecté à « {ssid} »', 'ended': time.monotonic()}
+        except Exception as error:  # pylint: disable=broad-except
+            print('Wi-Fi:', type(error).__name__, error, flush=True)
+            reason = str(error) if isinstance(error, Refus) else 'Erreur inattendue'
+            self.rollback(previous, new if added else None)
+            self.job = {'state': 'error', 'ssid': ssid, 'message': reason + (f'. Retour à « {back} ».' if back else '.'), 'ended': time.monotonic()}
+        finally:
+            (RUN / 'pending.json').unlink(missing_ok=True)
+
+    def wait_link(self, network, seconds=30):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            time.sleep(1)
+            status = self.status()
+            if status.get('wpa_state') == 'COMPLETED' and status.get('id') == str(network):
+                return
+            row = next((r for r in self.ask('LIST_NETWORKS').splitlines() if r.startswith(f'{network}\t')), '')
+            need('TEMP-DISABLED' not in row, 'Connexion refusée : le mot de passe est sans doute faux')
+        raise Refus('Réseau introuvable ou trop faible')
+
+    def wait_address(self, seconds=35):
+        """Attend une adresse ET une passerelle qui répond sur ce réseau."""
+        if shutil.which('networkctl'):
+            run('networkctl', 'reconfigure', IFACE)
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            time.sleep(1.5)
+            address, gateway = self.status().get('ip_address'), self.gateway()
+            if address and gateway and not address.startswith('169.254.'):
+                run('ping', '-c1', '-W1', '-I', IFACE, gateway)
+                near = run('ip', 'neigh', 'show', gateway, 'dev', IFACE).stdout
+                if 'lladdr' in near and 'FAILED' not in near:
+                    return address
+        raise Refus("Ce réseau n'a pas donné d'adresse au Pi")
+
+    def rollback(self, previous, added):
+        for attempt in range(3):
+            try:
+                if previous is not None:
+                    self.do(f'SELECT_NETWORK {previous}')
+                    with contextlib.suppress(Refus):
+                        self.wait_link(previous, 25)
+                if added is not None:
+                    self.ask(f'REMOVE_NETWORK {added}')
+                self.do('ENABLE_NETWORK all')
+                if self.status().get('wpa_state') != 'COMPLETED':
+                    self.ask('REASSOCIATE')
+                if shutil.which('networkctl'):
+                    run('networkctl', 'reconfigure', IFACE)
+                (RUN / 'pending.json').unlink(missing_ok=True)
+                return
+            except (Refus, OSError, subprocess.SubprocessError) as error:
+                print('Wi-Fi, retour arrière', attempt + 1, error, flush=True)
+                time.sleep(3)
+        # Dernier recours : relire la configuration de la carte, jamais modifiée.
+        run('systemctl', 'restart', UNIT, timeout=60)
+
+    def confirm(self, _data):
+        need(self.job['state'] == 'confirm', 'Aucun changement à confirmer')
+        self.confirmed.set()
+        return {}
+
+    def pending(self):
+        return {'confirm': self.job['state'] == 'confirm'}
+
+
+WIFI = Wifi()
+GET = {'/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
+       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending}
+POST = {'/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
+        '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
+        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.0'
+    timeout = 30
+
+    def address_string(self):
+        return 'nginx'
+
+    def log_message(self, *_args):
+        pass
+
+    def answer(self, code, data):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_call(self, call):
+        try:
+            self.answer(200, {'ok': True, 'result': call()})
+        except Refus as error:
+            self.answer(409, {'ok': False, 'error': str(error)})
+        except BrokenPipeError:
+            pass
+        except Exception as error:  # pylint: disable=broad-except
+            print(self.path, type(error).__name__, error, flush=True)
+            self.answer(500, {'ok': False, 'error': 'Erreur interne du service Portable'})
+
+    def do_GET(self):  # pylint: disable=invalid-name
+        call = GET.get(self.path)
+        if call:
+            self.handle_call(call)
+        else:
+            self.answer(404, {'ok': False, 'error': 'Inconnu'})
+
+    def do_POST(self):  # pylint: disable=invalid-name
+        call = POST.get(self.path)
+        size = self.headers.get('Content-Length', '')
+        # L'en-tête X-Portable empêche un autre site d'envoyer une commande.
+        if not call or self.headers.get('X-Portable') != '1' or not size.isdigit() or int(size) > 4096:
+            self.answer(400, {'ok': False, 'error': 'Demande invalide'})
+            return
+        try:
+            data = json.loads(self.rfile.read(int(size)))
+            assert isinstance(data, dict)
+        except (ValueError, AssertionError):
+            self.answer(400, {'ok': False, 'error': 'Demande invalide'})
+            return
+        self.handle_call(lambda: call(data))
+
+
+class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def main():
+    RUN.mkdir(mode=0o755, exist_ok=True)
+    path = RUN / 'api.sock'
+    path.unlink(missing_ok=True)
+    os.umask(0o077)
+    server = Server(str(path), Handler)
+    os.chown(path, 0, grp.getgrnam('kvmd-nginx').gr_gid)
+    os.chmod(path, 0o660)
+    saved = store().get('power_save')
+    if isinstance(saved, bool) and power_save() is not None:
+        with contextlib.suppress(Refus):
+            set_power_save(saved)
+    threading.Thread(target=WIFI.prepare, daemon=True).start()
+    server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

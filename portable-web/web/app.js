@@ -14,6 +14,13 @@ let modules = [KVM];
 let current = "";
 let signature = "";
 const frames = new Map();
+const settings = {}; // Réglages des modules, voir le menu Réglages
+const THEMES = {
+  portable: {background: "#1b1f26", foreground: "#d5dbe3", cursor: "#62c6f2"},
+  black: {background: "#000000", foreground: "#d2d2d2", cursor: "#ffffff"},
+  green: {background: "#000000", foreground: "#4dff88", cursor: "#4dff88"},
+  light: {background: "#fafafa", foreground: "#24292f", cursor: "#24292f", selectionBackground: "#b6d7ff"},
+};
 
 function icon(module) {
   const el = document.createElement("span");
@@ -110,13 +117,21 @@ function notify(id) {
   } catch { /* autre site */ }
 }
 
+function address(module) {
+  const path = `/${String(module.path).replace(/^\/+|\/+$/g, "")}/`;
+  if (module.id !== "webterm") {
+    return path;
+  }
+  const {theme, ...values} = settings.webterm || {};
+  return `${path}?${new URLSearchParams({disableLeaveAlert: "true", ...values, theme: JSON.stringify(THEMES[theme] || THEMES.portable)})}`;
+}
+
 function openFrame(module) {
   const frame = document.createElement("iframe");
   frame.title = module.name;
   frame.allow = "fullscreen; autoplay; clipboard-read; clipboard-write; microphone; camera; keyboard-map; screen-wake-lock";
   frame.addEventListener("load", () => prepare(module.id, frame));
-  const path = String(module.path).replace(/^\/+|\/+$/g, "");
-  frame.src = `/${path}/${module.id === "webterm" ? "?disableLeaveAlert=true" : ""}`;
+  frame.src = address(module);
   frames.set(module.id, frame);
   $("stage").append(frame);
 }
@@ -216,6 +231,41 @@ async function refresh() {
   }
 }
 
+async function loadSettings() {
+  try {
+    const answer = await fetch("/portable/api/modules", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+    for (const [id, module] of Object.entries((await answer.json()).result)) {
+      settings[id] = module.values;
+    }
+  } catch { /* valeurs par défaut */ }
+}
+
+// Ouvrir l'interface par un nouveau réseau Wi-Fi prouve qu'il fonctionne.
+async function confirmWifi() {
+  try {
+    const answer = await fetch("/portable/api/wifi/pending", {cache: "no-store", signal: AbortSignal.timeout(8000)});
+    if ((await answer.json()).result.confirm) {
+      await fetch("/portable/api/wifi/confirm", {method: "POST", body: "{}", headers: {"Content-Type": "application/json", "X-Portable": "1"}});
+    }
+  } catch { /* nouvel essai au prochain passage */ }
+}
+
+// Accès pour les pages de modules (même site).
+window.portable = {
+  isOpen: (id) => frames.has(id),
+  reload(id) {
+    const module = modules.find((m) => m.id === id);
+    if (module && frames.has(id)) {
+      closeModule(id);
+      openFrame(module);
+      draw();
+    }
+  },
+  settings(id, values) {
+    settings[id] = values;
+  },
+};
+
 function leave() {
   for (const frame of frames.values()) {
     try {
@@ -228,6 +278,7 @@ function leave() {
 async function loop() {
   if (!document.hidden) {
     await refresh();
+    await confirmWifi();
   }
   setTimeout(loop, current ? 30000 : 6000);
 }
@@ -260,8 +311,10 @@ function start() {
       location.hash = "#/";
     }
   };
-  route();
-  loop();
+  loadSettings().then(() => {
+    route();
+    loop();
+  });
 }
 
 if (window.top === window.self) {

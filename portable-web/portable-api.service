@@ -1,0 +1,14 @@
+[Unit]
+Description=PiKVM Portable - reglages et Wi-Fi
+After=wpa_supplicant@wlan0.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I -B -u /usr/share/kvmd/extras/portable/api.py
+RuntimeDirectory=portable
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

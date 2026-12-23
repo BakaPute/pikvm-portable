@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réglages</title>
+<link rel="stylesheet" href="/portable/ui.css">
+<style>
+#tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 8px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+#tabs button { flex: none; background: none; border-radius: 0; color: var(--muted); border-bottom: 2px solid transparent; }
+#tabs button:hover { color: var(--text); }
+#tabs button[aria-selected=true] { color: var(--accent); border-color: var(--accent); }
+#tabs button:focus-visible { outline-offset: -2px; }
+</style>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>Réglages</h1>
+  <div id="tabs" role="tablist"></div>
+  <div id="page" role="tabpanel"></div>
+</main>
+</body>
+</html>

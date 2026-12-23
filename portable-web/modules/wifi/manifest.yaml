@@ -1,0 +1,6 @@
+name: Wi-Fi
+description: Réseaux connus, recherche et priorités
+icon: modules/wifi/icone.svg
+path: modules/wifi
+place: 40
+enabled: true

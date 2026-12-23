@@ -1,0 +1,6 @@
+name: Réglages
+description: Options du Pi et de chaque module
+icon: modules/reglages/icone.svg
+path: modules/reglages
+place: 1000
+enabled: true
