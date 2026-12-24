@@ -7,7 +7,7 @@ const LINES = {
   webterm: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
   logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/>',
 };
-const KVM = {id: "kvm", name: "KVM", path: "kvm", description: "Écran, clavier et souris de la machine", place: -Infinity};
+const KVM = {id: "kvm", name: "KVM", path: "modules/kvm", description: "Écran, clavier et souris de la machine", place: -Infinity};
 const TEXTS = {webterm: "Ligne de commande du Pi"};
 
 let modules = [KVM];
@@ -150,6 +150,7 @@ function route() {
   const module = modules.find((m) => m.id === wanted);
   const previous = current;
   current = module ? module.id : "";
+  document.body.classList.toggle("deep", current === "kvm");
   if (module && !frames.has(module.id)) {
     openFrame(module);
   }
@@ -173,7 +174,7 @@ function route() {
 
 function apply(info) {
   const extras = Object.entries(info.extras || {})
-    .filter(([, m]) => m && m.path && (m.place ?? 0) >= 0 && (m.enabled || m.started))
+    .filter(([id, m]) => id !== "kvm" && m && m.path && (m.place ?? 0) >= 0 && (m.enabled || m.started))
     .map(([id, m]) => ({...m, id, name: String(m.name || id), place: Number(m.place) || 0}))
     .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
   if (info.extras) { // null : lecture en erreur, on garde la liste précédente

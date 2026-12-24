@@ -114,19 +114,10 @@ function pi() {
   ];
 }
 
-const stored = (key, fallback) => localStorage.getItem(key) ?? fallback;
-const reloadNote = () => shell().isOpen("kvm") && toast("Enregistré. Recharge KVM pour l'appliquer.");
-
 function kvm() {
   const holder = el("div", {}, el("p", {className: "muted", style: "margin-top:28px", textContent: "Lecture des réglages vidéo…"}));
-  const local = (key) => async (value) => {
-    localStorage.setItem(key, typeof value === "boolean" ? (value ? "1" : "0") : value);
-    setTimeout(reloadNote, 0);
-  };
-  const flag = (label, help, key, fallback) => toggle(label, help, stored(key, fallback ? "1" : "0") === "1", local(key));
-  const keymap = el("div");
   (async () => {
-    const [stream, hid, maps] = await Promise.all([kvmd("/streamer"), kvmd("/hid"), kvmd("/hid/keymaps")].map((p) => p.catch(() => null)));
+    const [stream, hid] = await Promise.all([kvmd("/streamer"), kvmd("/hid")].map((p) => p.catch(() => null)));
     const parts = [];
     if (stream?.params) {
       const {params, limits} = stream;
@@ -156,21 +147,8 @@ function kvm() {
     if (!parts.length) {
       holder.append(el("p", {className: "muted", style: "margin-top:28px", textContent: "KVM ne répond pas, ses réglages vidéo sont indisponibles."}));
     }
-    const list = maps?.keymaps;
-    if (list) {
-      keymap.replaceChildren(choice("Clavier pour coller du texte", "Disposition réglée sur la machine contrôlée (fr = AZERTY)", stored("hid.pak.keymap", list.default), list.available, local("hid.pak.keymap")));
-    }
   })();
-  return [holder,
-    ...section("Dans ce navigateur",
-      choice("Mode vidéo", "WebRTC est le plus fluide, MJPEG le plus compatible", stored("stream.mode", "janus"), [["janus", "WebRTC H.264"], ["media", "H.264 direct"], ["mjpeg", "MJPEG"]], local("stream.mode")),
-      flag("Pause quand KVM est masqué", "Économise la batterie du Pi", "stream.suspend", false),
-      flag("Vidéo sur toute la page", "Ouvre KVM sans fenêtre autour de l'image", "page.full_tab_stream", false),
-      flag("Confirmer avant de quitter", "Évite de fermer une session par erreur", "page.close.ask", true),
-      flag("Inverser la molette", "", "hid.mouse.reverse_scrolling", false),
-      flag("Afficher le point de la souris", "", "hid.mouse.dot", true)),
-    el("div", {className: "panel", style: "margin-top:12px"}, keymap),
-    ...reloadRow("kvm", "KVM", "Un envoi d'image en cours serait interrompu.")];
+  return [holder, ...generic("kvm")];
 }
 
 function reloadRow(id, name, warning) {
@@ -492,7 +470,7 @@ function tabs() {
   }
   list.push(["wifi", "Wi-Fi", wifi]);
   for (const [id, module] of Object.entries(state.modules)) {
-    if (!["webterm", "wifi"].includes(id)) {
+    if (!["webterm", "wifi", "kvm"].includes(id)) {
       list.push([id, module.name, () => generic(id)]);
     }
   }

@@ -125,6 +125,31 @@ def set_module(data):
     return modules()[module]
 
 
+# ===== Raccourcis du KVM =====
+
+def macros():
+    saved = store().get('kvm_macros')
+    return saved if isinstance(saved, list) else []
+
+
+def set_macros(data):
+    rows = data.get('macros')
+    need(isinstance(rows, list) and len(rows) <= 60, 'Trop de raccourcis')
+    clean = []
+    for row in rows:
+        name = str(row.get('name', '')).strip() if isinstance(row, dict) else ''
+        need(0 < len(name) <= 30, 'Donne un nom au raccourci (30 caractères maximum)')
+        keys, text = row.get('keys'), row.get('text')
+        if keys:
+            need(isinstance(keys, list) and len(keys) <= 5 and all(isinstance(k, str) and re.fullmatch('[A-Za-z0-9]{1,24}', k) for k in keys), 'Touche inconnue')
+            clean.append({'name': name, 'keys': keys})
+        else:
+            need(isinstance(text, str) and 0 < len(text) <= 2000, 'Texte vide ou trop long')
+            clean.append({'name': name, 'text': text, 'enter': row.get('enter') is True})
+    save_store('kvm_macros', clean)
+    return macros()
+
+
 # ===== Système =====
 
 def unit_state(unit):
@@ -762,9 +787,9 @@ EmitRouter=no
 WIFI = Wifi()
 ISO = Iso(lambda: modules().get('iso', {}).get('values', {}))
 ECRAN = Ecran(WIFI, ISO, store, save_store)
-GET = {'/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
+GET = {'/kvm/macros': macros, '/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
        '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen}
-POST = {'/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
+POST = {'/kvm/macros': set_macros, '/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
         '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
         '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **ISO.routes(),
         '/wifi/hotspot': lambda d: WIFI.hotspot_on() if d.get('on') else WIFI.hotspot_off(),

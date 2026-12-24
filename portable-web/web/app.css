@@ -62,3 +62,6 @@ dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: t
   #stats { grid-template-columns: 1fr 1fr; justify-content: stretch; }
 }
 @media (max-height: 420px) { .item { min-height: 48px; padding: 5px 4px; gap: 2px; } }
+html, body { overscroll-behavior: none; }
+/* KVM sur téléphone : toute la place pour l'image, sa barre ramène au menu. */
+@media (max-width: 760px) and (orientation: portrait), (max-height: 500px) { .deep #rail { display: none; } }

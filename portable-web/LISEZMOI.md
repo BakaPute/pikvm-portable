@@ -57,6 +57,10 @@ Une page en erreur est ignorée et signalée dans Réglages > Écran, les autres
 
 Le programme du RP2040 (`rp2040/ecran_rp2040.py`, assemblé par `rp2040/construire.py`) ne connaît aucun module : il n'a pas à changer.
 
+## KVM
+
+`modules/kvm` remplace la page KVM de PiKVM, qui reste disponible sur `/kvm/`. `link.js` porte l'état, le clavier et la souris (WebSocket `/api/ws`), `video.js` le H.264 (`/api/media/ws`, WebCodecs) et le MJPEG de secours, `view.js` le zoom, `pointer.js` la souris et les gestes, `keys.js` les touches et le texte, `app.js` les panneaux. Les raccourcis personnels sont dans `/etc/kvmd/portable.json`.
+
 ## Service
 
 `portable-api.service` (`api.py`) gère l'écran, les réglages et le Wi-Fi. Journal : `journalctl -u portable-api`.
