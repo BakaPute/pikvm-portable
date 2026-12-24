@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.2'
+VER = b'4.3'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -891,8 +891,7 @@ def receive(kind, body):
         G.inject.append(body)
 
 def contrast(v):
-    # Doux en bas : 1 % = 1, le minimum encore allumé.
-    G.want = max(1, v, v*v*255//10000)
+    G.want = max(1, v)
 
 def wake():
     G.active = now()
@@ -935,7 +934,7 @@ def main(hold, boot_ok, external):
     led = NeoPixel(Pin(16, Pin.OUT), 1)
     color = [0, 0, 0]
     lit = now()
-    G.want = 160
+    G.want = 80
     G.reinit = False
     G.held = 0
     G.cut = None
@@ -1328,7 +1327,7 @@ def main(hold, boot_ok, external):
                 G.asleep = 2
             elif G.cfg[1] and idle >= G.cfg[1] and not G.asleep:
                 G.asleep = 1
-                G.want = min(G.want, 2)
+                G.want = 1
         if G.toast and diff(t, G.toast[0]) > G.toast[2]:
             G.toast = None
             G.dirty = True
@@ -1351,7 +1350,11 @@ def main(hold, boot_ok, external):
                     if state == 1000:
                         cmd(0xae)
                     else:
-                        cmd(0x81, state)
+                        # Le contraste seul ne descend pas assez : la précharge
+                        # et la tension VCOMH baissent avec lui.
+                        i = 1 + state*14//100
+                        cmd(0xd9, i << 4 | 16-i, 0xdb, 0 if state < 15 else 0x20 if state < 40 else 0x30,
+                            0x81, max(state, state*state*255//10000))
                         cmd(0xaf)
                     current = state
                 while page < 8:
