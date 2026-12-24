@@ -3,7 +3,7 @@ import os,gc,sys,framebuf,binascii,micropython
 import hashlib
 from machine import Pin,I2C,SoftI2C,UART,disable_irq,enable_irq
 from time import ticks_ms as now,ticks_diff as diff,sleep_ms as ao
-VER=b'4.3'
+VER=b'4.4'
 SEP=b'\x1f'
 ITEM=b'\x1e'
 PA=Pin(3,Pin.IN,Pin.PULL_UP)
@@ -824,7 +824,7 @@ def bn(kind,body):
  elif kind==b'I':
   G.bb.append(body)
 def ay(v):
- G.au=max(1,v)
+ G.au=8+(max(1,v)-1)*92//99
 def bo():
  G.bi=now()
  if G.ai:
@@ -1234,7 +1234,7 @@ def main(hold,boot_ok,external):
     G.ai=2
    elif G.a2[1]and idle>=G.a2[1]and not G.ai:
     G.ai=1
-    G.au=1
+    G.au=8
   if G.am and diff(t,G.am[0])>G.am[2]:
    G.am=None
    G.ac=True

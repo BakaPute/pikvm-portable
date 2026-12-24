@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.3'
+VER = b'4.4'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -891,7 +891,8 @@ def receive(kind, body):
         G.inject.append(body)
 
 def contrast(v):
-    G.want = max(1, v)
+    # Mesuré sur la dalle : elle reste noire sous le niveau 8, qui devient 1 %.
+    G.want = 8 + (max(1, v)-1)*92//99
 
 def wake():
     G.active = now()
@@ -1327,7 +1328,7 @@ def main(hold, boot_ok, external):
                 G.asleep = 2
             elif G.cfg[1] and idle >= G.cfg[1] and not G.asleep:
                 G.asleep = 1
-                G.want = 1
+                G.want = 8
         if G.toast and diff(t, G.toast[0]) > G.toast[2]:
             G.toast = None
             G.dirty = True
