@@ -308,6 +308,7 @@ class Ecran:
         self.version = ''
         self.trial = False
         self.token = None
+        self.synced = 0.0
         self.legacy = False
         self.pages = {}
         self.errors = {}
@@ -419,9 +420,11 @@ class Ecran:
         self.version = version.decode('ascii', 'replace')
         self.trial = external == b'1'
         self.legacy = False
-        if self.link.linked and token == self.token:
+        if self.link.linked and token == self.token and time.monotonic() - self.synced < 3:
             return
+        # L'écran redit bonjour tant qu'il lui manque ses pages : on renvoie tout.
         self.token = token
+        self.synced = time.monotonic()
         self.led_sent = None
         self.link.drop()
         self.link.linked = True

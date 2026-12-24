@@ -1260,7 +1260,7 @@ def main(hold, boot_ok, external):
         if G.out and diff(t, G.sent) > 250:
             G.sent = t
             emit(G.out[0])
-        if hello is None or (not G.linked and diff(t, hello) > 1000):
+        if hello is None or (not (G.linked and G.order) and diff(t, hello) > 1000):  # Jusqu'à recevoir les pages
             hello = t
             emit(b'N' + SEP.join((VER, b'%d' % external, token)))
         if G.linked and diff(t, G.last) > 6000 and transfer is None:

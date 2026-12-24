@@ -1169,7 +1169,7 @@ def main(hold,boot_ok,external):
   if G.a8 and diff(t,G.bq)>250:
    G.bq=t
    a7(G.a8[0])
-  if hello is None or(not G.ae and diff(t,hello)>1000):
+  if hello is None or(not(G.ae and G.ab)and diff(t,hello)>1000):
    hello=t
    a7(b'N'+SEP.join((VER,b'%d'%external,token)))
   if G.ae and diff(t,G.b7)>6000 and transfer is None:
