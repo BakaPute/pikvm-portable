@@ -1,0 +1,7 @@
+{
+  "name": "emulateur-pikvm-portable",
+  "private": true,
+  "type": "module",
+  "scripts": {"postinstall": "node corriger.mjs"},
+  "dependencies": {"rp2040js": "1.4.4"}
+}

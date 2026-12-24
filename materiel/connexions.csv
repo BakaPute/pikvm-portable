@@ -1,0 +1,37 @@
+signal,de / from,vers / to,remarque / note
+BAT+,B1 +,M1 B+,
+BAT-,B1 -,M1 B-,ne pas relier a OUT- / do not join to OUT-
+USB_VBUS,J1 VBUS,M1 IN+,jamais vers le 5 V du Pi / never to the Pi 5 V
+USB_GND,J1 GND,M1 IN-,
+BAT_PROT+,M1 OUT+,Q1A-D source (2),
+BAT_PROT+,M1 OUT+,R1 (10k),
+BAT_PROT+,M1 OUT+,R2 (1k),
+BAT_PROT+,M1 OUT+,U4 +,jauge toujours alimentee / gauge always powered
+GATE_PWR,R1 (10k),Q1A-D gate (1),
+GATE_PWR,Q2 drain (3),Q1A-D gate (1),
+GATE_PWR,D1 anode,Q1A-D gate (1),
+BAT_SW+,Q1A-D drain (3),M2 VIN+,
+5V_SYS,M2 VOUT+,U1 5V,5.0 a / to 5.1 V
+5V_SYS,M2 VOUT+,U2 J8 pin 2 / 4,
+GND,M1 OUT-,M2 VIN- ; M2 VOUT-,
+GND,M1 OUT-,U1 GND ; U2 J8 pin 6 ; U3 GND ; U4 -,
+GND,M1 OUT-,Q2 source (2) ; Q3 source (2) ; R4,
+GND,M1 OUT-,J2 C ; J2 S1,
+BTN,R2 (1k),J2 S2,poussoir / push switch
+BTN,D1 cathode (bague / stripe),J2 S2,
+BTN,Q3 gate (1),J2 S2,
+HOLD,U1 GP2,R3 (100R) > Q2 gate (1),haut = maintien / high = hold
+HOLD_G,Q2 gate (1),R4 (10k) > GND,
+BTN_SENSE,Q3 drain (3),U1 GP5,haut = appuye / high = pressed
+ENC_A,J2 A,U1 GP3,
+ENC_B,J2 B,U1 GP4,
+3V3_SYS,U1 3V3,U3 VDD,distinct du 3V3 du Pi / separate from the Pi 3V3
+SDA,U1 GP6,U3 SDA ; U4 SDA,rappel vers 3V3_SYS seulement / pull up to 3V3_SYS only
+SCL,U1 GP7,U3 SCK ; U4 SCL,rappel vers 3V3_SYS seulement / pull up to 3V3_SYS only
+LIVE,U2 GPIO17 (pin 11),U1 GP11,R9 1k conseillee / recommended
+UART_PI_RX,U1 GP12 (TX),U2 GPIO15 RX (pin 10),R8 1k conseillee / recommended
+UART_PI_TX,U2 GPIO14 TX (pin 8),U1 GP13 (RX),R7 1k conseillee / recommended
+USB_D+,J1 D+,U2 USB D+,port USB du Pi / Pi USB port
+USB_D-,J1 D-,U2 USB D-,port USB du Pi / Pi USB port
+CC1,J1 CC1,R12 (5.1k) > GND,si absente du connecteur / if missing on the socket
+CC2,J1 CC2,R13 (5.1k) > GND,si absente du connecteur / if missing on the socket

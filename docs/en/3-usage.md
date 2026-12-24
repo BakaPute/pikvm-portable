@@ -1,0 +1,86 @@
+# 3. Usage
+
+[← Installation](2-installation.md) · [Home](../../README.en.md) · [How it works →](4-how-it-works.md) · [Français](../fr/3-utilisation.md)
+
+## The knob
+
+| Gesture | Effect |
+|---|---|
+| Press for about 2 s while off | Switch on |
+| Turn / click | Move / open, confirm |
+| Press for 0.5 s | Back. In a setting: cancel |
+| Press for 3 s, then release | Switch off |
+| Press and turn | Home: brightness. List: jump 4 rows. Text entry: change character set |
+
+When the display is dimmed or off, the first gesture only wakes it. In text entry, a 0.5 s press deletes a letter.
+
+## The display
+
+<img src="../images/ecran-pages.png" alt="Display pages">
+
+| Page | Content |
+|---|---|
+| Accueil (home) | Time, address, network, CPU. QR codes for the web page and the Wi-Fi |
+| Wi-Fi | Networks, password entry, access point |
+| Images ISO | Attach, eject, move, rename, delete, USB drive mode |
+| KVM | The knob drives the PC, send keys, keep-awake |
+| Batterie (battery) | Charge, voltage, estimated time left, automatic shutdown |
+| Système (system) | CPU, memory, temperature, restarts |
+| Écran (display) | Brightness, sleep, knob direction, LED, visible pages |
+
+Page order is set in **Réglages > Écran** (Settings > Display), which also shows the display live and lets you control it.
+
+<img src="../images/web-ecran.png" alt="Display settings in the web page">
+
+## The web page
+
+<img src="../images/web-accueil.png" alt="Web home page">
+
+The menu on the left opens each module. A module stays open in the background until you close it with its cross. On a phone, the menu moves to the bottom.
+
+## The KVM
+
+**On a computer**, click the picture and use your keyboard and mouse. Full screen also passes Alt+Tab and the Windows key, if the browser allows it.
+
+**On a phone**, the picture becomes a touchpad:
+
+| Gesture | Effect |
+|---|---|
+| Drag | Move the pointer |
+| Tap / double tap | Click / double-click |
+| Tap, then drag | Hold the click |
+| Long press, or quick two-finger tap | Right click |
+| Two fingers | Scroll |
+| Pinch | Zoom, the picture follows the pointer |
+
+The tools:
+
+- **Touches** (keys): phone keyboard, Ctrl, Alt, arrows, F1 to F12. One tap on Ctrl applies to the next key, two taps hold it.
+- **Raccourcis** (shortcuts): Windows and Linux combinations, your own shortcuts, and **Entrer dans le BIOS** (enter the BIOS), which repeats a key while the PC starts.
+- **Texte** (text): types pasted text on the PC. Choose the PC's keyboard layout: a BIOS almost always uses US English.
+- **ISO**: attach or eject an image without leaving the page.
+- **Options**: quality, mouse type, speed, keyboard and mouse repair.
+
+If the pointer does not move in a BIOS, set **Options > Type de souris** (mouse type) to Relative, when offered.
+
+## ISO images
+
+<img src="../images/web-iso.png" alt="Image manager">
+
+- **Upload** (Envoyer): drop files onto the page. An interrupted upload resumes where it stopped.
+- **Attach** (Brancher): the PC sees a CD drive or a USB drive and can boot from it.
+- **USB drive mode** (Mode clé USB): the PC sees the whole storage as a drive and manages the files itself. To finish, eject the drive from the PC: the Pi takes over again.
+
+## Wi-Fi
+
+With no known network around, turn on **Point d'accès** (access point) from the display's Wi-Fi page. A QR code lets you join the Pi, and the web page is at `https://192.168.50.1/`. Stop the access point from the display, the web, or by restarting.
+
+To show the QR codes, Wi-Fi passwords are kept in clear text in a file readable only by root. Turn this off in **Réglages > Wi-Fi**.
+
+## The LED
+
+The RP2040's LED can follow the battery, CPU, temperature, Wi-Fi or attached image, keep a fixed colour, or obey a small Python script written in **Réglages > Écran**. If red shows as green, enable **Échanger rouge et vert** (swap red and green).
+
+## Switching off
+
+Shutdown always goes through Linux, then the power is cut. If an image is attached to the PC, the display first offers to eject it. At 4% battery **and** under 3.5 V for 90 s, while not charging, the device switches itself off. The threshold is adjustable.

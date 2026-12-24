@@ -1,0 +1,22 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install littlefs-python==0.19.2 pyflakes pyyaml pillow
+      - run: bash tests/verifier.sh
+      - run: npm install --no-audit --no-fund
+        working-directory: tests/emulateur
+      - run: python3 essai.py
+        working-directory: tests/emulateur
