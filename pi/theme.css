@@ -1,0 +1,31 @@
+:root {
+	--cs-page-default-bg: #1b1f26; --cs-page-default-fg: #d5dbe3; --cs-page-obscure-fg: #8c97a6;
+	--cs-control-default-bg: #2c333e; --cs-control-default-fg: #d5dbe3; --cs-control-hovered-bg: #3a4350;
+	--cs-control-pressed-bg: #14171c; --cs-control-pressed-fg: #8c97a6; --cs-control-disabled-fg: #6f7a89;
+	--cs-navbar-default-bg: #14171c; --cs-navbar-default-fg: #d5dbe3; --cs-navbar-item-hovered-bg: #242a33; --cs-navbar-item-pressed-bg: #242a33;
+	--cs-window-default-bg: #242a33; --cs-window-default-fg: #d5dbe3; --cs-window-header-default-fg: #9aa5b4;
+	--cs-window-header-grabbed-bg: #2b6f92; --cs-window-closer-default-fg: #9aa5b4;
+	--cs-code-default-bg: #14171c; --cs-code-default-fg: #d5dbe3; --cs-code-comment-fg: #8c97a6;
+	--cs-scroll-default-bg: #465160; --cs-thumb-default-bg: #62c6f2; --cs-thumb-disabled-bg: #323a46;
+	--cs-progress-default-bg: #14171c; --cs-progress-bar-bg: #2b6f92;
+	--cs-key-default-bg: #2c333e; --cs-key-default-fg: #d5dbe3; --cs-key-hovered-bg: #3a4350; --cs-key-pressed-bg: #14171c; --cs-key-holded-bg: #2b6f92;
+	--cs-corner-bg: #62c6f2;
+	--shadow-navbar-item-pressed: 0 -2px 0 #62c6f2 inset;
+	--shadow-window-fullscreen-active: 0 0 0 2px #62c6f2 inset;
+	--border-default-thin: thin solid #323a46; --border-default-2px: 2px solid #323a46; --border-hovered-2px: 2px solid #3a4350;
+	--border-navbar-item-thin: thin solid transparent; --border-control-thin: thin solid #323a46; --border-key-thin: thin solid #3a4350;
+	--border-intensive-2px: 2px solid #62c6f2; --border-intensive-thin: thin solid #62c6f2;
+	--border-window-default-2px: 2px solid #323a46; --border-window-active-2px: 2px solid #62c6f2; --border-window-default-thin: thin solid #323a46;
+	--border-navbar-menu-default-2px: 2px solid #323a46; --border-navbar-menu-active-2px: 2px solid #323a46; --border-menu-item-content-top-thin: thin solid #323a46;
+}
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important; }
+div.window:not(.window-full-tab), div.modal div.modal-window { border-radius: 12px; }
+button, select, input[type=text], input[type=password] { border-radius: 8px; }
+:focus-visible { outline: 2px solid #62c6f2; outline-offset: 1px; }
+div#login { padding: 28px; border-radius: 16px; }
+div#login table { width: 100%; }
+div#login td { padding: 4px 0; }
+div#login input[type=text], div#login input[type=password] { width: 100%; height: 40px; font-size: 16px; }
+div#login button#login-button { height: 44px; background-color: #62c6f2; color: #10202a; font-weight: 600; }
+div#login button#login-button:hover { background-color: #8ad6f7; }
+div#login button#login-button:disabled { opacity: .6; }

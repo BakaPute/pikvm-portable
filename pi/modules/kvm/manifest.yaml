@@ -1,0 +1,17 @@
+name: KVM
+description: Écran, clavier et souris de la machine
+icon: share/svg/led-square.svg
+path: modules/kvm
+place: 0
+enabled: true
+settings:
+  - {key: keymap, label: Clavier de la machine contrôlée, type: select, default: fr, help: "Pour le texte collé et le clavier du téléphone. Un BIOS est presque toujours en anglais (US)", options: [[fr, Français (AZERTY)], [en-us, Anglais US (QWERTY)], [en-gb, Anglais UK], [fr-be, Belge], [fr-ch, Suisse romand], [fr-ca, Canadien français], [de, Allemand], [es, Espagnol], [it, Italien], [pt, Portugais], [nl, Néerlandais]]}
+  - {key: touch, label: Sur écran tactile, type: select, default: pad, options: [[pad, Pavé tactile], [direct, Toucher direct]]}
+  - {key: speed, label: Vitesse du pavé tactile, type: select, default: "1.3", options: [["0.8", Lente], ["1.3", Normale], ["2", Rapide], ["3", Très rapide]]}
+  - {key: scroll, label: Vitesse de défilement, type: select, default: "1", options: [["0.5", Lente], ["1", Normale], ["2", Rapide]]}
+  - {key: invert, label: Inverser le défilement, type: switch, default: false}
+  - {key: buttons, label: Boutons de souris sous l'image, type: switch, default: true, help: "Sur téléphone tenu en hauteur"}
+  - {key: video, label: Vidéo, type: select, default: auto, help: "Automatique : H.264, puis MJPEG si le navigateur ou le réseau ne suit pas", options: [[auto, Automatique], [h264, H.264], [mjpeg, MJPEG]]}
+  - {key: dot, label: Afficher le pointeur local, type: switch, default: true, help: "Un petit repère qui suit ta souris sans attendre l'image"}
+  - {key: awake, label: Garder le téléphone allumé, type: switch, default: true, help: "Tant que KVM est affiché"}
+  - {key: atx, label: Boutons d'alimentation du PC, type: switch, default: false, help: "Seulement si les fils Power et Reset de la carte mère sont reliés au Pi"}

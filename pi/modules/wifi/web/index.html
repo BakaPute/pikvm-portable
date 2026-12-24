@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi</title>
+<link rel="stylesheet" href="/portable/ui.css">
+<style>
+.bars { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; width: 22px; height: 18px; }
+.bars i { flex: 1; border-radius: 1px; background: #465160; }
+.bars i:nth-child(1) { height: 30%; } .bars i:nth-child(2) { height: 53%; } .bars i:nth-child(3) { height: 76%; } .bars i:nth-child(4) { height: 100%; }
+.bars i.on { background: var(--accent); }
+#now strong { font-size: 20px; }
+</style>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>Wi-Fi</h1>
+  <div id="notice" class="notice" hidden role="status"></div>
+  <div id="now" class="panel"></div>
+  <div id="manage" hidden>
+    <div id="ap" class="panel" style="margin-top:12px"></div>
+    <div class="head"><div><h2>Réseaux enregistrés</h2><small>Si plusieurs sont à portée, le Pi choisit le plus haut dans la liste.</small></div></div>
+    <div id="known" class="panel"></div>
+    <div class="head"><h2>À proximité</h2><button id="scan">Rechercher</button></div>
+    <div id="near" class="panel"></div>
+    <div class="head"><h2>Autre réseau</h2><button id="manual">Ajouter à la main</button></div>
+    <div id="other" class="panel" hidden></div>
+  </div>
+</main>
+</body>
+</html>

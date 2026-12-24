@@ -1,0 +1,10 @@
+name: Wi-Fi
+description: Réseaux connus, recherche et priorités
+icon: modules/wifi/icone.svg
+path: modules/wifi
+place: 40
+enabled: true
+settings:
+  - {key: ap_name, label: Nom du point d'accès, type: text, default: PiKVM}
+  - {key: ap_password, label: Mot de passe du point d'accès, type: text, default: "", help: "8 caractères au moins. Vide : le Pi en choisit un et l'affiche sur son écran"}
+  - {key: keep, label: Garder les mots de passe Wi-Fi, type: switch, default: true, help: "Nécessaire pour afficher le QR de connexion sur l'écran. Lisibles seulement par root"}

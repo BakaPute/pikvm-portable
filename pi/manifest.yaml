@@ -1,0 +1,6 @@
+name: Portable
+description: Interface à modules
+icon: share/svg/favicon.svg
+path: portable
+place: -1
+enabled: false

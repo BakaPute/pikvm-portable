@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#14171c">
+<title>PiKVM</title>
+<link rel="icon" href="/share/favicon-32x32.png">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<nav id="rail" aria-label="Modules">
+  <a class="item" id="home-link" href="#/" title="Accueil"><span class="icon" data-icon="home"></span><span class="label">Accueil</span></a>
+  <div id="modules"></div>
+  <button class="item" id="logout" type="button" title="Se déconnecter" hidden><span class="icon" data-icon="logout"></span><span class="label">Sortir</span></button>
+</nav>
+<main id="stage">
+  <section id="home">
+    <header>
+      <h1 id="host">PiKVM</h1>
+      <p id="state" role="status">Connexion…</p>
+    </header>
+    <dl id="stats">
+      <div><dt>Température</dt><dd id="s-temp">–</dd></div>
+      <div><dt>Processeur</dt><dd id="s-cpu">–</dd></div>
+      <div><dt>Mémoire</dt><dd id="s-mem">–</dd></div>
+      <div><dt>Allumé depuis</dt><dd id="s-up">–</dd></div>
+    </dl>
+    <h2>Modules</h2>
+    <div id="cards"></div>
+  </section>
+</main>
+</body>
+</html>
