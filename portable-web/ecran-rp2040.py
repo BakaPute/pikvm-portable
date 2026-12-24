@@ -992,7 +992,7 @@ def main(hold,boot_ok,external):
  sample=BTN.value()
  changed=now()
  stable=sample
- armed=False
+ armed=not sample
  pressed_at=None
  used=False
  measure=None

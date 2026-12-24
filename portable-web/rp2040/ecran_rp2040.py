@@ -1077,7 +1077,7 @@ def main(hold, boot_ok, external):
     sample = BTN.value()
     changed = now()
     stable = sample
-    armed = False       # ignore l'appui qui a servi à allumer
+    armed = not sample  # ignore l'appui qui a servi à allumer, s'il dure encore
     pressed_at = None
     used = False        # l'appui en cours a déjà servi
     measure = None
