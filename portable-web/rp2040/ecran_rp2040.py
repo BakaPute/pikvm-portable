@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.0'
+VER = b'4.1'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -205,6 +205,7 @@ def reset_state():
     G.moving = False
     G.bat = None
     G.linked = False
+    G.gap = 999
     G.last = None
     G.since = 0
     G.mark = now()     # départ du défilement des textes longs
@@ -272,12 +273,17 @@ def first(items, i, step):
     # Saute les lignes d'information non sélectionnables aux extrémités seulement.
     return max(0, min(len(items)-1, i))
 
+def pace(span):
+    # Un cran lent avance de 1, un cran rapide de 10 (5 sur une petite plage).
+    i = 0 if G.gap >= 110 else 1 if G.gap >= 45 else 2
+    return ((1, 5, 10) if span >= 50 else (1, 2, 5))[i]
+
 def turn(n, pressed):
     s = top()
     k = s[0]
     if k == b'h':
         if pressed:
-            G.cfg[0] = max(1, min(100, G.cfg[0] + n*6))
+            G.cfg[0] = max(1, min(100, G.cfg[0] + n*pace(99)))
             G.over = now()
             contrast(G.cfg[0])
             event(b'j', b'%d' % G.cfg[0])
@@ -294,7 +300,7 @@ def turn(n, pressed):
             G.mark = now()
     elif k == b'n':
         lo, hi, step = s[4]
-        s[3] = max(lo, min(hi, s[3] + n*step))
+        s[3] = max(lo, min(hi, s[3] + n*step*(pace(hi-lo) if step == 1 else 1)))
         s[6] = 1
     elif k == b't':
         if pressed:
@@ -336,6 +342,8 @@ def click():
             elif kind == b'#':
                 r = it[3].split(b',')
                 push([b'n', s[1], it[1], num(it[2]), (num(r[0]), num(r[1], 100), num(r[2], 1)), key, 0, num(it[2]), r[3] if len(r) > 3 else b''])
+            elif kind == b'<':
+                back()
             elif kind == b'T':
                 push([b't', s[1], 2, bytearray(it[2]), it[3], key])
     elif k == b'n':
@@ -370,9 +378,11 @@ def long_press():
     s = top()
     if s[0] == b't' and s[3]:
         s[3] = s[3][:-1]
-    elif s[0] == b'n':
-        G.stack.pop()
-        event(b'e', s[1], s[5], b'%d' % s[7])
+    elif s[0] == b'n':  # Revenir garde la valeur affichée
+        if s[3] == s[7]:
+            back()
+        else:
+            click()
     elif s[0] == b'h' and s[2] and G.order:  # Accueil : première page
         s[2] = 0
         G.shift = -128
@@ -800,6 +810,7 @@ def receive(kind, body):
             while len(r) < 4:
                 r.append(b'')
             items.append(r)
+        items.append([b'<', b'\xa0 Retour', b'', b''])
         used = [s[1] for s in G.stack] + G.order
         if mid not in G.menus and len(G.menus) > 14:
             for x in list(G.menus):
@@ -878,7 +889,8 @@ def receive(kind, body):
         G.inject.append(body)
 
 def contrast(v):
-    G.want = max(0, min(255, v*v*255//10000))
+    # Jamais sous 8 : en dessous, l'écran paraît éteint.
+    G.want = 8 + max(0, min(247, v*v*247//10000))
 
 def wake():
     G.active = now()
@@ -1150,7 +1162,7 @@ def main(hold, boot_ok, external):
                 long_press()
                 G.dirty = True
         if steps or clicked or (stable and armed):
-            if G.asleep == 2:  # Le premier geste ne fait que réveiller
+            if G.asleep:  # Le premier geste ne fait que réveiller
                 steps = 0
                 clicked = False
                 used = True
@@ -1165,7 +1177,8 @@ def main(hold, boot_ok, external):
             turned = t
             n = steps
             # Accélération : les longues listes défilent vite, un cran lent reste précis.
-            if gap < 28 and top()[0] in (b'm', b'n', b't', b'v'):
+            G.gap = gap
+            if gap < 28 and top()[0] in (b'm', b't', b'v'):
                 s = top()
                 if s[0] != b'm' or len(G.menus.get(s[1], (0, ()))[1]) > 9:
                     n = steps*3
@@ -1293,7 +1306,7 @@ def main(hold, boot_ok, external):
                 G.asleep = 2
             elif G.cfg[1] and idle >= G.cfg[1] and not G.asleep:
                 G.asleep = 1
-                G.want = 0
+                G.want = min(G.want, 8)
         if G.toast and diff(t, G.toast[0]) > G.toast[2]:
             G.toast = None
             G.dirty = True

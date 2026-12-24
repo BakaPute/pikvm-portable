@@ -568,7 +568,7 @@ class Ecran:
             if not eject:
                 self.publish('eteindre', 'USB utilisé', [
                     info('Une image ou la clé'), info('est branchée au PC.'),
-                    action('Éjecter et éteindre', lambda: self.power_off(True)), action('Annuler', self.back)])
+                    action('Éjecter et éteindre', lambda: self.power_off(True))])
                 self.link.send('G', b'meteindre')
                 return None
             self.busy('Éjection')

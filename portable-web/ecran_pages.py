@@ -129,7 +129,8 @@ def pages(ui):
 
     def help_text():
         ui.show("Mode d'emploi", [
-            'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour', 'Appui 3 s : éteindre', '',
+            'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour',
+            'Tourner vite : par 10', 'Appui 3 s : éteindre', '',
             'Appuyer + tourner :', ' accueil : luminosité', ' liste : sauter de 4', ' saisie : abc/ABC/123', '',
             'Saisie, appui 0,5 s :', ' efface une lettre', 'QR : clic = inverser'])
 
@@ -441,7 +442,7 @@ def pages(ui):
 
     def screen_menu():
         c = ui.config()
-        return [nombre('Luminosité', c['light'], lambda v: ui.configure(light=v), 1, 100, 5, '%', live=lambda v: ui.send_config(v)),
+        return [nombre('Luminosité', c['light'], lambda v: ui.configure(light=v), 1, 100, 1, '%', live=lambda v: ui.send_config(v)),
                 lien('Mise en veille', sleep_menu), lien('Pages affichées', visible_menu, len(ui.visible())),
                 bascule('Molette inversée', c['reverse'], lambda on: ui.configure(reverse=on)),
                 bascule('Écran retourné', c['rotate'], lambda on: ui.configure(rotate=on)),
