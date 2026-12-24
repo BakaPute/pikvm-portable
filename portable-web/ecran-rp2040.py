@@ -3,7 +3,7 @@ import os,gc,sys,framebuf,binascii,micropython
 import hashlib
 from machine import Pin,I2C,SoftI2C,UART,disable_irq,enable_irq
 from time import ticks_ms as now,ticks_diff as diff,sleep_ms as ao
-VER=b'4.1'
+VER=b'4.2'
 SEP=b'\x1f'
 ITEM=b'\x1e'
 PA=Pin(3,Pin.IN,Pin.PULL_UP)
@@ -59,7 +59,7 @@ G6={}
 G5={}
 G12={}
 @micropython.viper
-def bv(a:ptr8,b:ptr8,o:int)->int:
+def bu(a:ptr8,b:ptr8,o:int)->int:
  i=0
  while i<128 and a[o+i]==b[o+i]:
   i+=1
@@ -91,7 +91,7 @@ def ad(s,x,y,inv=0):
     FB.blit(g,x,y,0)
   x+=6
  return x
-def ae(s,x,y,inv=0):
+def af(s,x,y,inv=0):
  for c in s:
   if x>127:
    break
@@ -125,7 +125,7 @@ def be(s,width,cw,t0):
  a4=len(s)*cw-width
  if a4<=0:
   return 0
- G.af=True
+ G.ag=True
  t=diff(now(),t0)%(1600+a4*45)
  return-max(0,min(a4,(t-900)//40))
 def bc(s,n):
@@ -166,18 +166,19 @@ def av():
  G.am=None
  G.aq=None
  G.ao=0
- G.bs=b''
+ G.br=b''
  G.bg=-1
  G.bh=b''
  G.ak=None
- G.a3=[80,60,300,0,4,0,1]
+ G.a2=[80,60,300,0,4,0,1,2]
+ G.cd=None
  G.ai=0
- G.af=False
- G.bj=None
  G.ag=False
- G.b1=999
+ G.bj=None
+ G.ae=False
+ G.b0=999
  G.b7=None
- G.bt=0
+ G.bs=0
  G.ar=now()
  G.bi=now()
  G.a4=None
@@ -186,16 +187,16 @@ def av():
  G.a8=[]
  G.bq=0
  G.a6=0
- G.bu=b''
+ G.bt=b''
  G.qr=None
 UA=[None]
-def b2(txt):
+def b1(txt):
  raw=txt.encode()
  return raw+b'*%02X\n'%(sum(raw)&255)
-def b3(body):
+def b2(body):
  return b'%04X%04X'%(sum(body)&65535,(sum(body[:len(body)//2])*31+len(body))&65535)
 def a7(body):
- UA[0].write(b'\x01'+body+b3(body)+b'\n')
+ UA[0].write(b'\x01'+body+b2(body)+b'\n')
 def al(kind,*parts):
  G.a6=(G.a6+1)%100
  if len(G.a8)<24:
@@ -215,30 +216,31 @@ def bf():
    al(b'k',b'x')
  G.ao=0
  G.ar=now()
-def a2(s):
+def a3(s):
  if len(G.aa)>12:
   G.aa.pop(1)
  G.aa.append(s)
  G.ar=now()
 def a0(mid):
- a2([b'm',mid,0,0,0])
+ a3([b'm',mid,0,0,0])
  if mid not in G.ah:
   G.ao=now()
  al(b'o',mid)
 def first(items,i,step):
  return max(0,min(len(items)-1,i))
-def b4(bv):
- i=0 if G.b1>=110 else 1 if G.b1>=45 else 2
- return((1,5,10)if bv>=50 else(1,2,5))[i]
+def b3(bu):
+ a,b=((0,0),(40,15),(60,25),(110,45))[G.a2[7]]
+ i=0 if G.b0>=a else 1 if G.b0>=b else 2
+ return((1,5,10)if bu>=50 else(1,2,5))[i]
 def b9(n,pressed):
  s=top()
  k=s[0]
  if k==b'h':
   if pressed:
-   G.a3[0]=max(1,min(100,G.a3[0]+n*b4(99)))
+   G.a2[0]=max(1,min(100,G.a2[0]+n*b3(99)))
    G.a4=now()
-   ay(G.a3[0])
-   al(b'j',b'%d'%G.a3[0])
+   ay(G.a2[0])
+   al(b'j',b'%d'%G.a2[0])
   elif G.ab:
    c=len(G.ab)
    s[2]=(s[2]+n)%c
@@ -252,7 +254,7 @@ def b9(n,pressed):
    G.ar=now()
  elif k==b'n':
   lo,hi,step=s[4]
-  s[3]=max(lo,min(hi,s[3]+n*step*(b4(hi-lo)if step==1 else 1)))
+  s[3]=max(lo,min(hi,s[3]+n*step*(b3(hi-lo)if step==1 else 1)))
   s[6]=1
  elif k==b't':
   if pressed:
@@ -268,7 +270,7 @@ def b9(n,pressed):
   s[2]=max(0,min(max(0,len(s[3])-5),s[2]+n))
  elif k==b'r':
   al(b'k',b'%s%d'%(b'R'if pressed else b'r',n))
-def br():
+def b4():
  s=top()
  k=s[0]
  if k==b'h':
@@ -284,7 +286,7 @@ def br():
     a0(it[3])
    elif kind==b'!'or kind==b'o':
     if it[3]:
-     a2([b'c',s[1],0,bc(it[3],21),(s[1],key)])
+     a3([b'c',s[1],0,bc(it[3],21),(s[1],key)])
     else:
      ask(b'a',s[1],key,b'')
    elif kind==b'x':
@@ -292,11 +294,11 @@ def br():
     ask(b'a',s[1],key,it[2])
    elif kind==b'#':
     r=it[3].split(b',')
-    a2([b'n',s[1],it[1],num(it[2]),(num(r[0]),num(r[1],100),num(r[2],1)),key,0,num(it[2]),r[3]if len(r)>3 else b''])
+    a3([b'n',s[1],it[1],num(it[2]),(num(r[0]),num(r[1],100),num(r[2],1)),key,0,num(it[2]),r[3]if len(r)>3 else b''])
    elif kind==b'<':
     bf()
    elif kind==b'T':
-    a2([b't',s[1],2,bytearray(it[2]),it[3],key])
+    a3([b't',s[1],2,bytearray(it[2]),it[3],key])
  elif k==b'n':
   it=s
   G.aa.pop()
@@ -315,7 +317,7 @@ def br():
   G.aa.pop()
   if s[2]:
    if s[1]is None:
-    G.b0=now()
+    G.bz=now()
    else:
     ask(b'a',s[4][0],s[4][1],b'')
  elif k==b'q':
@@ -329,10 +331,8 @@ def ax():
  if s[0]==b't'and s[3]:
   s[3]=s[3][:-1]
  elif s[0]==b'n':
-  if s[3]==s[7]:
-   bf()
-  else:
-   br()
+  bf()
+  al(b'e',s[1],s[5],b'%d'%s[7])
  elif s[0]==b'h'and s[2]and G.ab:
   s[2]=0
   G.aj=-128
@@ -348,16 +348,16 @@ def bm(x,y):
   if n:
    FB.fill_rect(x+2,y+2,n,3,1)
   p=b'%d'%((b[1]+5)//10)
-  ae(p,x-1-5*len(p),y)
+  af(p,x-1-5*len(p),y)
   return x-2-5*len(p)
- ae(b'?',x+4,y)
+ af(b'?',x+4,y)
  return x-2
 def an(title):
  x=bm(114,0)
  if G.bg>=0:
   x-=10
   if G.bg==5:
-   ae(b'AP',x-1,0)
+   af(b'AP',x-1,0)
    x-=1
   else:
    for i in range(4):
@@ -369,18 +369,18 @@ def an(title):
   x-=3
  if G.bh:
   x=x-5*len(G.bh)
-  ae(G.bh,x,0)
+  af(G.bh,x,0)
   x-=3
  if G.ao and diff(now(),G.ao)>180:
-  G.af=True
+  G.ag=True
   x-=6
   i=diff(now(),G.ao)//90%4
   FB.fill_rect(x+(0,3,3,0)[i],(1,1,4,4)[i],2,2,1)
   x-=2
  n=max(0,x//5)
- ae(title[:n],0,0)
+ af(title[:n],0,0)
  FB.hline(0,9,128,1)
-def bw(cid,dx):
+def bv(cid,dx):
  c=G.a1.get(cid)
  if not c:
   ad(b'...',dx+55,30)
@@ -390,12 +390,12 @@ def bw(cid,dx):
  if kind==b'a':
   big(f[0],dx,12)
   if len(f)>3:
-   ae(f[3],dx+127-5*len(f[3]),13)
+   af(f[3],dx+127-5*len(f[3]),13)
   if len(f)>4:
-   ae(f[4],dx+127-5*len(f[4]),24)
+   af(f[4],dx+127-5*len(f[4]),24)
   w=f[1]
   ad(w,dx+(be(w,128,6,G.ar)if not dx else 0),37)
-  ae(f[2][:25],dx,52)
+  af(f[2][:25],dx,52)
  elif kind==b'b':
   b=G.bj
   if b:
@@ -407,13 +407,13 @@ def bw(cid,dx):
   else:
    ad(b'Jauge absente',dx,18)
   ad(f[0][:21],dx,38)
-  ae(f[1][:25],dx,52)
+  af(f[1][:25],dx,52)
  elif kind==b'g':
   y=12
   for i in range(0,len(f)-2,3):
-   ae(f[i][:6],dx,y+1)
+   af(f[i][:6],dx,y+1)
    bar(dx+32,y,56,9,num(f[i+1]))
-   ae(f[i+2],dx+128-5*len(f[i+2]),y+1)
+   af(f[i+2],dx+128-5*len(f[i+2]),y+1)
    y+=12
  else:
   if c[2]:
@@ -429,7 +429,7 @@ def bw(cid,dx):
     FB.blit(c[2],1,18,0)
   y=28
   for w in f[1:5]:
-   ae(w[:18],dx+40,y)
+   af(w[:18],dx+40,y)
    y+=9
 def ca(s):
  m=G.ah.get(s[1])
@@ -452,12 +452,12 @@ def ca(s):
  if ap!=s[3]:
   d=ap-s[3]
   s[3]=ap if abs(d)<24 else s[3]+d*7//16
-  G.af=True
+  G.ag=True
  aim=sel*13*16
  if s[4]!=aim:
   d=aim-s[4]
   s[4]=aim if abs(d)<24 else s[4]+d*9//16
-  G.af=True
+  G.ag=True
  off=s[3]//16
  hy=11+s[4]//16-off
  wide=124 if n>4 else 128
@@ -507,7 +507,7 @@ def ca(s):
   elif k!=b'T'and val:
    ad(val,r-6*len(val),y)
  FB.fill_rect(0,0,128,11,0)
- bx(0,hy,wide,13)
+ bw(0,hy,wide,13)
  if n>4:
   h=max(6,53*4//n)
   FB.vline(126,11,53,0)
@@ -527,7 +527,7 @@ def cb(b:ptr8,x:int,w:int,y0:int,y1:int):
    b[i]=b[i]^m
    i+=1
   p+=1
-def bx(x,y,w,h):
+def bw(x,y,w,h):
  a=max(11,y)
  b=min(64,y+h)
  if a<b:
@@ -542,7 +542,7 @@ def b5(lines,h=None):
  FB.rect(0,y,128,h,1)
  for i,l in enumerate(lines):
   ad(l,max(4,64-3*len(l)),y+3+i*12)
-def by(s):
+def bx(s):
  t=bytes(s[3])
  v=t[-20:]
  x=ad(v,2,13)
@@ -565,29 +565,29 @@ def by(s):
   x=6+i*31
   if i==g and s[2]>1:
    FB.fill_rect(x-2,53,19,10,1)
-  ae(GNAMES[i],x,54,i==g and s[2]>1)
-def bz():
- G.af=False
+  af(GNAMES[i],x,54,i==g and s[2]>1)
+def by():
+ G.ag=False
  FB.fill(0)
  t=now()
  if G.ak:
   for i,l in enumerate(G.ak):
    ad(l,64-3*len(l),18+i*13)
   if G.az:
-   G.af=True
+   G.ag=True
    i=diff(t,G.ar)//12%176
    FB.fill_rect(max(0,i-48),60,min(48,i,176-i),2,1)
   return
  s=top()
  k=s[0]
- if not G.ag and k!=b'c':
+ if not G.ae and k!=b'c':
   big(b'%d%%'%((G.bj[1]+5)//10)if G.bj else b'-',0,0)
   lines=bc(G.b8,21)
   for i,l in enumerate(lines[:2]):
    ad(l,0,28+i*12)
   i=diff(t,G.ar)//12%176
   FB.fill_rect(max(0,i-48),60,min(48,i,176-i),2,1)
-  G.af=True
+  G.ag=True
  elif k==b'h':
   n=len(G.ab)
   if n:
@@ -595,15 +595,15 @@ def bz():
    cid=G.ab[s[2]]
    if G.aj:
     d=1 if G.aj>0 else-1
-    bw(cid,G.aj)
-    bw(G.ab[(s[2]-d)%n],G.aj-128*d)
+    bv(cid,G.aj)
+    bv(G.ab[(s[2]-d)%n],G.aj-128*d)
     FB.fill_rect(0,0,128,11,0)
     G.aj=G.aj*9//16 if abs(G.aj)>6 else 0
     if G.aj<0 and G.aj>-7:
      G.aj=0
-    G.af=True
+    G.ag=True
    else:
-    bw(cid,0)
+    bv(cid,0)
     FB.fill_rect(0,0,128,11,0)
    c=G.a1.get(cid)
    an(c[0]if c else b'')
@@ -624,7 +624,7 @@ def bz():
   lo,hi,_=s[4]
   bar(4,48,120,10,100*(s[3]-lo)//max(1,hi-lo))
  elif k==b't':
-  by(s)
+  bx(s)
   an(s[4])
  elif k==b'c':
   for i,l in enumerate(s[3][:4]):
@@ -652,22 +652,22 @@ def bz():
      x0=x*size//n
      FB.fill_rect(o+x0,o+y0,(x+1)*size//n-x0,h,c)
   for i,l in enumerate(q[3][:7]):
-   ae(l[:12],68,1+i*9)
+   af(l[:12],68,1+i*9)
  elif k==b'v':
   for i,l in enumerate(s[3][s[2]:s[2]+5]):
-   ae(l,0,13+i*10)
+   af(l,0,13+i*10)
   if len(s[3])>5:
    FB.fill_rect(126,11+43*s[2]//(len(s[3])-5),2,10,1)
   an(s[1])
  elif k==b'r':
   an(s[1])
   for i,l in enumerate(s[3][:5]):
-   ae(l,0,13+i*10)
+   af(l,0,13+i*10)
  if G.a4 is not None:
   FB.fill_rect(0,44,128,20,0)
   FB.rect(0,45,128,19,1)
-  ae(b'Luminosit\x83',4,47)
-  bar(4,55,120,7,G.a3[0])
+  af(b'Luminosit\x83',4,47)
+  bar(4,55,120,7,G.a2[0])
  if G.aq:
   lines=bc(G.aq[1],20)[:2]
   FB.fill_rect(2,14,124,46,0)
@@ -679,7 +679,7 @@ def bz():
   else:
    i=diff(t,G.ar)//14%140
    FB.fill_rect(10+max(0,i-32),49,min(32,i,140-i),3,1)
-   G.af=True
+   G.ag=True
  elif G.am:
   b5(G.am[1])
  if G.au>1200:
@@ -693,13 +693,13 @@ def bz():
    ad(b'Garde appuy\x83',31,18)
    ad(b'pour \x83teindre',25,31)
    bar(14,50,100,8,(G.au-1200)//18)
-  G.af=True
+  G.ag=True
 def bn(kind,body):
  G.ac=True
  if kind==b'S':
   p=body.split(SEP)
-  G.ac=(p[0],num(p[1],-1),p[2])!=(G.bs,G.bg,G.bh)
-  G.bs=p[0]
+  G.ac=(p[0],num(p[1],-1),p[2])!=(G.br,G.bg,G.bh)
+  G.br=p[0]
   G.bg=num(p[1],-1)
   G.bh=p[2]
   return
@@ -707,13 +707,15 @@ def bn(kind,body):
   G.ao=0
  if kind==b'H':
   v=[num(x)for x in body.split(b',')]
-  if len(v)>=7:
-   turned=v[5]!=G.a3[5]
-   G.a3=v
+  if len(v)>=8:
+   turned=v[5]!=G.a2[5]
+   G.a2=v
    ENC[3]=v[4]
    if turned:
     G.ba=True
    ay(v[0])
+ elif kind==b'W':
+  G.cd=[num(x)for x in body.split(b',')]
  elif kind==b'C':
   cur=G.ab[G.aa[0][2]%len(G.ab)]if G.ab else None
   G.ab=[x for x in body.split(SEP)if x]
@@ -780,7 +782,7 @@ def bn(kind,body):
      G.aa=G.aa[:i+1]
      break
    else:
-    a2([b'm',mid,0,0,0])
+    a3([b'm',mid,0,0,0])
   G.ar=now()
  elif kind==b'T':
   G.aq=None
@@ -800,17 +802,17 @@ def bn(kind,body):
   w=(n+7)//8*2
   G.qr=[n,[int(p[2][i*w:i*w+w],16)>>(w*4-n)for i in range(n)],p[1]==b'1',p[3:]]
   if top()[0]!=b'q':
-   a2([b'q',b'',0,0,0])
+   a3([b'q',b'',0,0,0])
  elif kind==b'V':
   p=body.split(ITEM)
   if top()[0]==b'v':
    G.aa.pop()
-  a2([b'v',p[0],0,p[1:],0])
+  a3([b'v',p[0],0,p[1:],0])
  elif kind==b'R':
   p=body.split(ITEM)
   if top()[0]==b'r':
    G.aa.pop()
-  a2([b'r',p[0],0,p[1:],0])
+  a3([b'r',p[0],0,p[1:],0])
  elif kind==b'P':
   G.ak=bc(body[1:],21)if body else None
   G.az=body[:1]==b'1'
@@ -822,12 +824,12 @@ def bn(kind,body):
  elif kind==b'I':
   G.bb.append(body)
 def ay(v):
- G.ap=8+max(0,min(247,v*v*247//10000))
+ G.ap=max(1,v,v*v*255//10000)
 def bo():
  G.bi=now()
  if G.ai:
   G.ai=0
-  ay(G.a3[0])
+  ay(G.a2[0])
   G.ac=True
 def run(hold,boot_ok,external,sha):
  again=main(hold,boot_ok,external)
@@ -854,11 +856,12 @@ def promote():
 def main(hold,boot_ok,external):
  from neopixel import NeoPixel
  led=NeoPixel(Pin(16,Pin.OUT),1)
- color=None
+ color=[0,0,0]
+ lit=now()
  G.ap=160
  G.ba=False
  G.au=0
- G.b0=None
+ G.bz=None
  G.bb=[]
  G.a9=0
  G.az=False
@@ -888,7 +891,7 @@ def main(hold,boot_ok,external):
    bus=I2C(1,sda=Pin(6),scl=Pin(7),freq=400000 if tries%4!=2 else 100000)
   for oled in(0x3c,0x3d):
    try:
-    r=G.a3[5]
+    r=G.a2[5]
     cmd(0xae,0xd5,0xf0,0xa8,63,0xd3,0,0x40,0x8d,0x14,0x20,0,0xa0 if r else 0xa1,0xc0 if r else 0xc8,0xda,0x12,0x81,80,0xd9,0xf1,0xdb,0x30,0x2e,0xa4,0xa6)
     for i in range(1024):
      OLD[i]=BUF[i]^255
@@ -914,7 +917,7 @@ def main(hold,boot_ok,external):
  deadline=None
  reload=False
  def aw(msg):
-  uart.write(b2(msg))
+  uart.write(b1(msg))
  def update(parts):
   nonlocal transfer,deadline,reload
   op,a6=parts[:2]
@@ -1017,31 +1020,31 @@ def main(hold,boot_ok,external):
     if armed and pressed_at is not None:
      au=diff(t,pressed_at)
      if 3000<=au<10000 and G.au:
-      if G.ag:
+      if G.ae:
        G.ao=t
        al(b'P')
       else:
-       a2([b'c',None,0,bc(b'Le Pi ne r\x83pond pas. Couper le courant ?',21),None])
+       a3([b'c',None,0,bc(b'Le Pi ne r\x83pond pas. Couper le courant ?',21),None])
      elif not used:
       clicked=True
     armed=True
     pressed_at=None
     G.au=0
     G.ac=True
-  b0=False
+  bz=False
   irq=disable_irq()
   try:
    if(SIG[0]==3 and LIVE.value()and diff(now(),SIG[1])>=160 and stable==0 and BTN.value()==0 and diff(now(),changed)>=40):
     SIG[0]=4
     if deadline is not None and 0<=diff(now(),deadline)<180000:
      hold.value(0)
-     b0=True
+     bz=True
   finally:
    enable_irq(irq)
-  if G.b0 is not None and not G.ag and stable==0 and diff(t,G.b0)>400:
+  if G.bz is not None and not G.ae and stable==0 and diff(t,G.bz)>400:
    hold.value(0)
-   b0=True
-  while b0:
+   bz=True
+  while bz:
    ao(1000)
   if deadline is not None:
    if diff(t,deadline)>=180000:
@@ -1059,7 +1062,7 @@ def main(hold,boot_ok,external):
   steps=ENC[2]
   ENC[2]=0
   enable_irq(irq)
-  if G.a3[3]:
+  if G.a2[3]:
    steps=-steps
   while G.bb:
    i=G.bb.pop(0)
@@ -1077,17 +1080,17 @@ def main(hold,boot_ok,external):
     clicked=False
     used=True
    bo()
-  live=G.ag or top()[0]==b'c'
+  live=G.ae or top()[0]==b'c'
   if G.ak or G.aq or not live:
    steps=0
    clicked=clicked and G.ak is None and top()[0]==b'c'
   if steps:
    G.am=None
-   b1=diff(t,turned)//abs(steps)
+   b0=diff(t,turned)//abs(steps)
    turned=t
    n=steps
-   G.b1=b1
-   if b1<28 and top()[0]in(b'm',b't',b'v'):
+   G.b0=b0
+   if b0<28 and top()[0]in(b'm',b't',b'v'):
     s=top()
     if s[0]!=b'm'or len(G.ah.get(s[1],(0,()))[1])>9:
      n=steps*3
@@ -1099,7 +1102,7 @@ def main(hold,boot_ok,external):
    if G.am:
     G.am=None
    else:
-    br()
+    b4()
    G.ac=True
   if stable and armed and pressed_at is not None:
    au=diff(t,pressed_at)
@@ -1130,7 +1133,7 @@ def main(hold,boot_ok,external):
     try:
      if line[:1]==b'\x01':
       body=line[1:-8]
-      if b3(body)!=line[-8:]:
+      if b2(body)!=line[-8:]:
        continue
       G.b7=t
       if body[:1]==b'k':
@@ -1142,13 +1145,13 @@ def main(hold,boot_ok,external):
        continue
       a6=body[:2]
       kind=body[2:3]
-      if a6!=G.bu or kind==b'H':
+      if a6!=G.bt or kind==b'H':
        bn(kind,body[3:])
-       G.bu=a6
+       G.bt=a6
       a7(b'K'+a6)
-      if not G.ag:
-       G.ag=True
-       G.bt=t
+      if not G.ae:
+       G.ae=True
+       G.bs=t
        G.ak=None
        G.ac=True
      else:
@@ -1166,20 +1169,20 @@ def main(hold,boot_ok,external):
   if G.a8 and diff(t,G.bq)>250:
    G.bq=t
    a7(G.a8[0])
-  if hello is None or(not G.ag and diff(t,hello)>1000):
+  if hello is None or(not G.ae and diff(t,hello)>1000):
    hello=t
    a7(b'N'+SEP.join((VER,b'%d'%external,token)))
-  if G.ag and diff(t,G.b7)>6000 and transfer is None:
+  if G.ae and diff(t,G.b7)>6000 and transfer is None:
    keep=G.ak
    bj=G.bj
-   a3=G.a3
+   a2=G.a2
    av()
-   G.a3=a3
+   G.a2=a2
    G.bj=bj
    G.ak=keep if deadline is not None else None
    G.b8=b'Red\x83marrage du Pi...'if keep else b'Liaison avec le Pi perdue'
    token=binascii.hexlify(os.urandom(3))
-  if not confirmed and G.ag and oled is not None and diff(t,G.bt)>15000:
+  if not confirmed and G.ae and oled is not None and diff(t,G.bs)>15000:
    confirmed=True
    boot_ok()
    external=2
@@ -1197,23 +1200,41 @@ def main(hold,boot_ok,external):
    if b!=G.bj:
     G.bj=b
     G.ac=True
-   if G.ag:
+   if G.ae:
     a7(b'b%d,%d,%d,%d'%b if b else b'b')
-   low=b is not None and b[1]<100 and b[2]<=0
-   c=(0,0,0)
-   if G.a3[6]:
-    c=(12,0,0)if low or oled is None else(0,3,0)if G.ag else(5,2,0)
-   if c!=color:
-    color=c
-    led[0]=c
+   low=oled is None or(b is not None and b[1]<100 and b[2]<=0)
+  if diff(t,lit)>=30:
+   lit=t
+   c=G.cd if G.ae and G.cd else(12,0,0,0,0)if low else(0,3,0,0,0)if G.ae else(5,2,0,0,0)
+   f=c[3]
+   k=256
+   if not G.a2[6]or(c[4]and G.ai==2):
+    k=0
+   elif f==1:
+    k=t%3000
+    k=min(k,3000-k)
+    k=k*k*256//2250000
+   elif f==2:
+    k=256 if t%800<400 else 0
+   elif f==3:
+    m=max(c[:3])
+    i=(t>>3)%768
+    c=[0,0,0]
+    c[i>>8]=(255-(i&255))*m//255
+    c[((i>>8)+1)%3]=(i&255)*m//255
+   c=[(c[i]*k>>8)-color[i]for i in range(3)]
+   if any(c):
+    for i in range(3):
+     color[i]+=c[i]if abs(c[i])<4 else c[i]//3
+    led[0]=color
     led.write()
   idle=diff(t,G.bi)//1000
-  if G.ag and not G.aq and not G.ak and s[0]not in(b'q',b'r'):
-   if G.a3[2]and idle>=G.a3[2]and G.ai<2:
+  if G.ae and not G.aq and not G.ak and s[0]not in(b'q',b'r'):
+   if G.a2[2]and idle>=G.a2[2]and G.ai<2:
     G.ai=2
-   elif G.a3[1]and idle>=G.a3[1]and not G.ai:
+   elif G.a2[1]and idle>=G.a2[1]and not G.ai:
     G.ai=1
-    G.ap=min(G.ap,8)
+    G.ap=min(G.ap,2)
   if G.am and diff(t,G.am[0])>G.am[2]:
    G.am=None
    G.ac=True
@@ -1223,10 +1244,10 @@ def main(hold,boot_ok,external):
   if G.ao and diff(t,G.ao)>15000:
    G.ao=0
    G.ac=True
-  if(G.ac or(G.af and page>7 and diff(t,drawn)>=16))and G.ai<2:
+  if(G.ac or(G.ag and page>7 and diff(t,drawn)>=16))and G.ai<2:
    G.ac=False
    drawn=t
-   bz()
+   by()
    page=0
   if oled is not None:
    try:
@@ -1239,7 +1260,7 @@ def main(hold,boot_ok,external):
       cmd(0xaf)
      current=state
     while page<8:
-     r=bv(BUF,OLD,page*128)
+     r=bu(BUF,OLD,page*128)
      if r>=0:
       a=r>>8
       b=r&255
@@ -1260,7 +1281,7 @@ def main(hold,boot_ok,external):
       G.a9&=~(1<<i)
       a7(b'm%d'%i+binascii.b2a_base64(memoryview(BUF)[i*128:i*128+128])[:-1])
       break
-   elif not G.af and not G.ac:
+   elif not G.ag and not G.ac:
     if diff(t,collected)>3000:
      collected=t
      gc.collect()

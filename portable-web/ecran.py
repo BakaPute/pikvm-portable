@@ -22,6 +22,7 @@ from pathlib import Path
 
 from commun import Refus, need, run
 from ecran_texte import encode
+from voyant import EXAMPLE, MODES, Script, measure, rgb
 
 PORT = '/dev/ttyAMA0'
 EXTRAS = Path('/usr/share/kvmd/extras')
@@ -34,7 +35,9 @@ GADGET = Path('/sys/kernel/config/usb_gadget')
 SEP, ITEM = b'\x1f', b'\x1e'
 CHUNK = 40  # Lignes par menu ; la suite passe dans un sous-menu
 DEFAULTS = {'light': 80, 'dim': 60, 'off': 300, 'reverse': False, 'steps': 4, 'rotate': False, 'led': True,
-            'low': 4, 'order': [], 'hidden': []}
+            'low': 4, 'order': [], 'hidden': [], 'speed': 2, 'led_mode': 'etat', 'led_color': '#00a0ff', 'led_light': 10,
+            'led_effect': 0, 'led_sleep': False, 'led_alert': True, 'led_swap': False}
+LIVE = ('light', 'led_light', 'led_color')  # Essayables sans rien enregistrer
 
 
 # ===== Briques à la disposition des modules =====
@@ -329,19 +332,44 @@ class Ecran:
         self.remote_run = None
         self.light_saved = None
         self.problem = ''
+        self.preview = {}        # Valeurs en cours de réglage
+        self.changed = threading.Condition()
+        self.rev = self.frames = 0
+        self.level = [None, '']  # Signal Wi-Fi et prise USB, pour le voyant
+        self.led_sent = None
+        self.script = Script()
 
     # --- Réglages ---
+
+    def bump(self):
+        """Prévient les pages web ouvertes."""
+        with self.changed:
+            self.rev += 1
+            self.changed.notify_all()
+
+    def shown(self):
+        return {**self.config(), **self.preview}
+
+    def try_out(self, **values):
+        """Applique tout de suite, sans enregistrer."""
+        self.preview.update(values)
+        if 'light' in values:
+            self.send_config()
+        self.bump()
 
     def config(self):
         return {**DEFAULTS, **self.store().get('ecran', {})}
 
     def configure(self, **values):
         self.save_store('ecran', {**self.store().get('ecran', {}), **values})
+        for key in values:
+            self.preview.pop(key, None)
         self.send_config()
+        self.bump()
 
-    def send_config(self, light=None):
-        c = self.config()
-        self.link.send('H', b'%d,%d,%d,%d,%d,%d,%d' % (light or c['light'], c['dim'], c['off'], c['reverse'], c['steps'], c['rotate'], c['led']))
+    def send_config(self):
+        c = self.shown()
+        self.link.send('H', b'%d,%d,%d,%d,%d,%d,%d,%d' % (c['light'], c['dim'], c['off'], c['reverse'], c['steps'], c['rotate'], c['led'], c['speed']))
 
     # --- Pages ---
 
@@ -394,6 +422,7 @@ class Ecran:
         if self.link.linked and token == self.token:
             return
         self.token = token
+        self.led_sent = None
         self.link.drop()
         self.link.linked = True
         self.link.event = None
@@ -484,6 +513,8 @@ class Ecran:
             self.jobs.put(('off',))
         elif kind == b'j':
             self.light_saved = (time.monotonic(), int(text[0]))
+            self.preview['light'] = int(text[0])
+            self.bump()
         elif kind == b'k':
             self.remote.put(text[0])
 
@@ -493,6 +524,9 @@ class Ecran:
         elif kind == b'm':
             page = int(body[:1])
             self.mirror[page * 128:page * 128 + 128] = base64.b64decode(body[1:])[:128].ljust(128, b'\0')
+            with self.changed:
+                self.frames += 1
+                self.changed.notify_all()
 
     # --- Batterie ---
 
@@ -624,7 +658,7 @@ class Ecran:
     # --- Fils d'exécution ---
 
     def start(self):
-        for work in (self.serial, self.work, self.refresh, self.relay):
+        for work in (self.serial, self.work, self.refresh, self.relay, self.light_led):
             threading.Thread(target=work, daemon=True).start()
 
     def serial(self):
@@ -680,16 +714,14 @@ class Ecran:
                     row.live(args[2])
                 return
             message = row.run(args[2])
-            for name in list(self.recent):
-                try:
-                    self.send_menu(name)
-                except Refus:
-                    pass
+            self.send_recent()
             self.due.clear()
             if isinstance(message, str) and message:
                 self.toast(message)
             elif not self.busy_shown:
                 self.link.send('B')  # Fin de l'attente affichée par l'écran
+        elif kind == 'sync':
+            self.send_recent()
         elif kind == 'light':
             self.configure(light=args[0])
         elif kind == 'off':
@@ -702,6 +734,65 @@ class Ecran:
             finally:
                 self.stopping = False
                 self.low_since = None
+
+    def send_recent(self):
+        for name in list(self.recent):
+            try:
+                self.send_menu(name)
+            except Refus:
+                pass
+
+    # --- Voyant ---
+
+    def measures(self, load):
+        used, total = memory()
+        temp = heat()
+        clock = time.localtime()
+        battery = self.battery
+        return {'batterie': round(battery['percent']) if battery else None, 'volts': battery['volts'] if battery else None,
+                'charge': self.charging(), 'cpu': cpu(load), 'ram': 100 * used // total, 'temp': round(temp) if temp is not None else None,
+                'wifi': 'AP' if self.wifi.hotspot else self.level[0], 'usb': self.level[1],
+                'heure': clock.tm_hour, 'minute': clock.tm_min, 'seconde': clock.tm_sec, 'compteur': int(time.monotonic() * 2)}
+
+    def led_color(self, c, load):
+        """(r, v, b, effet) à pleine intensité."""
+        mode = c['led_mode']
+        if mode == 'fixe':
+            return (*rgb(c['led_color']), c['led_effect'])
+        data = self.measures(load)
+        if c['led_alert'] and mode != 'script' and data['batterie'] is not None and data['batterie'] <= 15 and not data['charge']:
+            return 255, 0, 0, 2
+        if mode == 'script':
+            before = self.script.error
+            color = self.script.ask(self.store().get('led_script') or EXAMPLE, data)
+            if self.script.error != before:
+                self.bump()
+            return color or (0, 0, 0, 0)
+        return measure(mode, data)
+
+    def light_led(self):
+        load = [0, 0]
+        while True:
+            seen = self.rev
+            try:
+                c = self.shown()
+                if c['led_mode'] != 'script' or not c['led']:
+                    self.script.stop()
+                    self.script.error = ''
+                if self.link.linked and c['led']:
+                    red, green, blue, effect = self.led_color(c, load)
+                    if c['led_swap']:
+                        red, green = green, red
+                    power = (c['led_light'] / 100) ** 1.6
+                    color = b'%d,%d,%d,%d,%d' % (*(-(-v * power // 1) for v in (red, green, blue)), effect, c['led_sleep'])
+                    if color != self.led_sent:
+                        self.led_sent = color
+                        self.link.send('W', color)
+            except Exception as error:  # pylint: disable=broad-except
+                print('Voyant:', type(error).__name__, error, flush=True)
+            with self.changed:
+                self.changed.wait_for(lambda: self.rev != seen, 0.5)  # pylint: disable=cell-var-from-loop
+            time.sleep(0.03)
 
     def refresh(self):
         status, beat = None, 0.0
@@ -745,15 +836,16 @@ class Ecran:
             self.link.send('c', body)
 
     def status(self):
-        level = -1
+        level, rssi = -1, None
         if self.wifi.hotspot:
             level = 5
         else:
-            signal = self.signal()
+            signal = rssi = self.signal()
             if signal is not None:
                 level = 4 if signal > -56 else 3 if signal > -67 else 2 if signal > -76 else 1
         mode = self.iso.mode()[0]
         flag = {'image': 'CD', 'disk': 'USB'}.get(mode, '')
+        self.level = [rssi, flag]
         return SEP.join([time.strftime('%H:%M').encode(), b'%d' % level, flag.encode()])
 
     def signal(self):
@@ -883,32 +975,61 @@ class Ecran:
     def state(self, _data=None):
         hidden = self.config()['hidden']
         return {'linked': self.link.linked, 'legacy': self.legacy, 'version': self.version, 'trial': self.trial,
-                'available': self.firmware_version(), 'problem': self.problem, 'update': self.update_job, 'settings': self.config(),
+                'available': self.firmware_version(), 'problem': self.problem, 'update': self.update_job, 'settings': self.shown(), 'rev': self.rev,
+                'led': {'modes': MODES, 'script': self.store().get('led_script') or EXAMPLE, 'example': EXAMPLE, 'error': self.script.error},
                 'pages': [{'id': p, 'name': 'Accueil' if p == 'accueil' else self.pages[p].title, 'visible': p not in hidden} for p in self.ordered()],
                 'errors': self.errors}
 
-    def set(self, data):
-        limits = {'light': (1, 100), 'dim': (0, 3600), 'off': (0, 7200), 'steps': (2, 4), 'low': (0, 30)}
+    def check(self, data):
+        limits = {'speed': (0, 3), 'led_light': (1, 100), 'led_effect': (0, 3), 'light': (1, 100), 'dim': (0, 3600), 'off': (0, 7200), 'steps': (2, 4), 'low': (0, 30)}
         values = {}
         for key, value in data.items():
             if key in limits:
                 need(type(value) is int and limits[key][0] <= value <= limits[key][1], 'Valeur hors limites')
             else:
-                need(key in ('reverse', 'rotate', 'led') and isinstance(value, bool), 'Réglage inconnu')
+                need((key in ('reverse', 'rotate', 'led', 'led_sleep', 'led_alert', 'led_swap') and isinstance(value, bool))
+                     or (key == 'led_mode' and value in MODES)
+                     or (key == 'led_color' and isinstance(value, str) and re.fullmatch('#[0-9a-f]{6}', value)), 'Réglage inconnu')
             values[key] = value
-        self.configure(**values)
+        return values
+
+    def set(self, data):
+        self.configure(**self.check(data))
         self.due.clear()
+        self.jobs.put(('sync',))
         return self.state()
+
+    def live(self, data):
+        need(set(data) <= set(LIVE), 'Réglage inconnu')
+        self.try_out(**self.check(data))
+        return {}
+
+    def set_script(self, data):
+        code = data.get('code')
+        need(isinstance(code, str) and len(code) <= 8000, 'Script trop long (8000 caractères maximum)')
+        self.script.code = None  # Relance même un texte identique
+        self.save_store('led_script', code)
+        self.configure(led=True, led_mode='script')
+        time.sleep(1.5)
+        return self.state()
+
+    def watch(self, data):
+        """Attend un changement : l'écran en direct ne coûte rien quand rien ne bouge."""
+        self.screen()
+        with self.changed:
+            self.changed.wait_for(lambda: self.rev != data.get('rev') or self.frames != data.get('frames'), 6)
+        time.sleep(0.06)  # Regroupe les morceaux d'une même image
+        return {**self.screen(), 'rev': self.rev, 'frames': self.frames}
 
     def set_pages(self, data):
         self.arrange(data.get('order'), data.get('hidden'))
         return self.state()
 
     def screen(self):
-        if self.link.linked and self.mirror_until < time.monotonic() + 3:
+        if self.link.linked and self.mirror_until < time.monotonic() + 8:
             if not self.mirror_until:
                 self.link.send('L', b'1')
-            self.mirror_until = time.monotonic() + 8
+            self.mirror_until = time.monotonic() + 12
         return {'linked': self.link.linked, 'image': base64.b64encode(self.mirror).decode()}
 
     def inject(self, data):

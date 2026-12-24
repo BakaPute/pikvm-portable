@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.1'
+VER = b'4.2'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -200,7 +200,8 @@ def reset_state():
     G.wifi = -1
     G.flag = b''
     G.power = None     # message plein écran (arrêt, redémarrage)
-    G.cfg = [80, 60, 300, 0, 4, 0, 1]
+    G.cfg = [80, 60, 300, 0, 4, 0, 1, 2]
+    G.rgb = None
     G.asleep = 0
     G.moving = False
     G.bat = None
@@ -275,7 +276,8 @@ def first(items, i, step):
 
 def pace(span):
     # Un cran lent avance de 1, un cran rapide de 10 (5 sur une petite plage).
-    i = 0 if G.gap >= 110 else 1 if G.gap >= 45 else 2
+    a, b = ((0, 0), (40, 15), (60, 25), (110, 45))[G.cfg[7]]
+    i = 0 if G.gap >= a else 1 if G.gap >= b else 2
     return ((1, 5, 10) if span >= 50 else (1, 2, 5))[i]
 
 def turn(n, pressed):
@@ -378,11 +380,9 @@ def long_press():
     s = top()
     if s[0] == b't' and s[3]:
         s[3] = s[3][:-1]
-    elif s[0] == b'n':  # Revenir garde la valeur affichée
-        if s[3] == s[7]:
-            back()
-        else:
-            click()
+    elif s[0] == b'n':  # Annule : l'ancienne valeur revient
+        back()
+        event(b'e', s[1], s[5], b'%d' % s[7])
     elif s[0] == b'h' and s[2] and G.order:  # Accueil : première page
         s[2] = 0
         G.shift = -128
@@ -772,13 +772,15 @@ def receive(kind, body):
         G.wait = 0
     if kind == b'H':
         v = [num(x) for x in body.split(b',')]
-        if len(v) >= 7:
+        if len(v) >= 8:
             turned = v[5] != G.cfg[5]
             G.cfg = v
             ENC[3] = v[4]
             if turned:
                 G.reinit = True
             contrast(v[0])
+    elif kind == b'W':  # Voyant : r,v,b,effet,s'éteint avec l'écran
+        G.rgb = [num(x) for x in body.split(b',')]
     elif kind == b'C':
         cur = G.order[G.stack[0][2] % len(G.order)] if G.order else None
         G.order = [x for x in body.split(SEP) if x]
@@ -889,8 +891,8 @@ def receive(kind, body):
         G.inject.append(body)
 
 def contrast(v):
-    # Jamais sous 8 : en dessous, l'écran paraît éteint.
-    G.want = 8 + max(0, min(247, v*v*247//10000))
+    # Doux en bas : 1 % = 1, le minimum encore allumé.
+    G.want = max(1, v, v*v*255//10000)
 
 def wake():
     G.active = now()
@@ -931,7 +933,8 @@ def promote():
 def main(hold, boot_ok, external):
     from neopixel import NeoPixel
     led = NeoPixel(Pin(16, Pin.OUT), 1)
-    color = None
+    color = [0, 0, 0]
+    lit = now()
     G.want = 160
     G.reinit = False
     G.held = 0
@@ -1292,13 +1295,32 @@ def main(hold, boot_ok, external):
                 G.dirty = True
             if G.linked:
                 emit(b'b%d,%d,%d,%d' % b if b else b'b')
-            low = b is not None and b[1] < 100 and b[2] <= 0
-            c = (0, 0, 0)
-            if G.cfg[6]:
-                c = (12, 0, 0) if low or oled is None else (0, 3, 0) if G.linked else (5, 2, 0)
-            if c != color:
-                color = c
-                led[0] = c
+            low = oled is None or (b is not None and b[1] < 100 and b[2] <= 0)
+        # --- Voyant : le Pi donne la couleur, l'animation se fait ici ---
+        if diff(t, lit) >= 30:
+            lit = t
+            c = G.rgb if G.linked and G.rgb else (12, 0, 0, 0, 0) if low else (0, 3, 0, 0, 0) if G.linked else (5, 2, 0, 0, 0)
+            f = c[3]
+            k = 256
+            if not G.cfg[6] or (c[4] and G.asleep == 2):
+                k = 0
+            elif f == 1:
+                k = t % 3000
+                k = min(k, 3000-k)
+                k = k*k*256//2250000
+            elif f == 2:
+                k = 256 if t % 800 < 400 else 0
+            elif f == 3:
+                m = max(c[:3])
+                i = (t >> 3) % 768
+                c = [0, 0, 0]
+                c[i >> 8] = (255-(i & 255))*m//255
+                c[((i >> 8)+1) % 3] = (i & 255)*m//255
+            c = [(c[i]*k >> 8) - color[i] for i in range(3)]
+            if any(c):
+                for i in range(3):
+                    color[i] += c[i] if abs(c[i]) < 4 else c[i]//3
+                led[0] = color
                 led.write()
         idle = diff(t, G.active)//1000
         if G.linked and not G.busy and not G.power and s[0] not in (b'q', b'r'):
@@ -1306,7 +1328,7 @@ def main(hold, boot_ok, external):
                 G.asleep = 2
             elif G.cfg[1] and idle >= G.cfg[1] and not G.asleep:
                 G.asleep = 1
-                G.want = min(G.want, 8)
+                G.want = min(G.want, 2)
         if G.toast and diff(t, G.toast[0]) > G.toast[2]:
             G.toast = None
             G.dirty = True

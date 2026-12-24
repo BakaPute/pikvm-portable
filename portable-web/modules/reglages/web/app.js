@@ -228,8 +228,52 @@ function screen() {
 }
 
 function screenPage(s, holder) {
+  const updates = []; // Une fonction par réglage, pour suivre ce qui change ailleurs
   const again = (next) => holder.replaceChildren(...screenPage(next, holder));
   const set = (key) => async (value) => { await post("/ecran/set", {[key]: value}); };
+  // Relie une ligne à son réglage : mise à jour en direct, dans les deux sens.
+  const link = (key, line, live = false) => {
+    const input = line.querySelector("input, select");
+    let busy = false;
+    let until = 0;
+    if (live) {
+      let wanted = null;
+      input.addEventListener("input", async () => {
+        until = Date.now() + 1500;
+        wanted = input.type === "range" ? Number(input.value) : input.value;
+        if (busy) {
+          return;
+        }
+        busy = true;
+        while (wanted !== null) {
+          const value = wanted;
+          wanted = null;
+          await post("/ecran/live", {[key]: value}).catch(() => {});
+          await new Promise((done) => setTimeout(done, 80));
+        }
+        busy = false;
+      });
+    }
+    updates.push((next) => {
+      const value = next.settings[key];
+      if (Date.now() < until || input.disabled) {
+        return;
+      }
+      if (input.type === "checkbox") {
+        input.checked = value;
+      } else if (input.value !== String(value)) {
+        if (input.tagName === "SELECT" && ![...input.options].some((o) => o.value === String(value))) {
+          input.append(el("option", {value: String(value), textContent: String(value)}));
+        }
+        input.value = value;
+        const out = line.querySelector("output");
+        if (out) {
+          out.textContent = `${value} %`;
+        }
+      }
+    });
+    return line;
+  };
   const c = s.settings;
   const old = s.legacy || (s.linked && s.version !== s.available);
   const parts = [];
@@ -279,7 +323,7 @@ function screenPage(s, holder) {
     canvas.onclick = () => move("c");
     parts.push(...section("Écran en direct", el("div", {className: "row", style: "justify-content:center"}, canvas,
       el("div", {className: "tools"}, key("◀", "Tourner à gauche", "r-1"), key("●", "Clic", "c"), key("▶", "Tourner à droite", "r1"), key("↩", "Retour (appui long)", "l")))));
-    watch(canvas, ++mirror);
+    watch(canvas, ++mirror, (next) => updates.forEach((update) => update(next)), s.rev);
   }
 
   if (!s.legacy) {
@@ -302,6 +346,12 @@ function screenPage(s, holder) {
           el("input", {type: "checkbox", className: "switch", checked: p.visible, ariaLabel: `Afficher ${p.name}`, onchange: () => store(pages.map((o) => (o === p ? {...o, visible: !o.visible} : o)))})));
     }));
     draw();
+    updates.push((next) => {
+      if (JSON.stringify(next.pages) !== JSON.stringify(pages)) {
+        pages = next.pages;
+        draw();
+      }
+    });
     parts.push(el("div", {className: "head"}, el("h2", {textContent: "Pages de l'écran"})), list);
     for (const [name, error] of Object.entries(s.errors)) {
       parts.push(el("p", {className: "notice bad", style: "margin-top:12px", textContent: `Page du module ${name} ignorée : ${error}`}));
@@ -312,27 +362,110 @@ function screenPage(s, holder) {
   const number = (key) => (value) => set(key)(Number(value));
   parts.push(...(s.legacy ? [] : [
     ...section("Affichage",
-      slider("Luminosité", "Aussi sur l'accueil de l'écran : appuyer et tourner", c.light, 1, 100, 1, "%", set("light")),
-      choice("Baisser la lumière après", "", String(c.dim), delays("Jamais"), number("dim")),
-      choice("Éteindre l'écran après", "Un geste le rallume. Moins il est allumé, moins il s'use", String(c.off), delays("Jamais"), number("off")),
-      toggle("Écran retourné", "Si le boîtier est monté à l'envers", c.rotate, set("rotate")),
-      toggle("Voyant lumineux", "La petite LED du RP2040", c.led, set("led"))),
+      link("light", slider("Luminosité", "Aussi sur l'accueil de l'écran : appuyer et tourner", c.light, 1, 100, 1, "%", set("light")), true),
+      link("dim", choice("Baisser la lumière après", "", String(c.dim), delays("Jamais"), number("dim"))),
+      link("off", choice("Éteindre l'écran après", "Un geste le rallume. Moins il est allumé, moins il s'use", String(c.off), delays("Jamais"), number("off"))),
+      link("rotate", toggle("Écran retourné", "Si le boîtier est monté à l'envers", c.rotate, set("rotate")))),
+    ...ledPage(s, set, link, updates),
     ...section("Molette",
-      toggle("Sens inversé", "", c.reverse, set("reverse")),
+      link("reverse", toggle("Sens inversé", "", c.reverse, set("reverse"))),
+      link("speed", choice("Accélération des réglages", "Plus tu tournes vite, plus la valeur avance : de 1, 5 ou 10", String(c.speed), [["0", "Aucune, toujours de 1"], ["1", "Calme, il faut tourner très vite"], ["2", "Normale"], ["3", "Rapide"]], number("speed"))),
       choice("Sensibilité", "Change-la s'il faut deux crans pour avancer d'une ligne, ou si un cran en saute une", String(c.steps), [["4", "Normale"], ["2", "Double"]], number("steps")))]),
   ...section("Batterie",
-    choice("Arrêt automatique", "Éteint proprement le Pi quand la batterie est presque vide, sauf en charge", String(c.low), [["0", "Jamais"], ["2", "À 2 %"], ["4", "À 4 %"], ["6", "À 6 %"], ["10", "À 10 %"], ["15", "À 15 %"], ...([0, 2, 4, 6, 10, 15].includes(c.low) ? [] : [[String(c.low), `À ${c.low} %`]])], number("low"))),
+    link("low", choice("Arrêt automatique", "Éteint proprement le Pi quand la batterie est presque vide, sauf en charge", String(c.low), [["0", "Jamais"], ["2", "À 2 %"], ["4", "À 4 %"], ["6", "À 6 %"], ["10", "À 10 %"], ["15", "À 15 %"], ...([0, 2, 4, 6, 10, 15].includes(c.low) ? [] : [[String(c.low), `À ${c.low} %`]])], number("low")))),
   el("p", {className: "muted", style: "margin-top:16px", textContent: s.linked ? `Écran version ${s.version}${s.trial ? ", à l'essai" : ""}` : ""}));
   return parts;
 }
 
-async function watch(canvas, turn) {
+function ledPage(s, set, link, updates) {
+  const c = s.settings;
+  const colorRow = link("led_color", row("Couleur", "", el("input", {type: "color", value: c.led_color, ariaLabel: "Couleur du voyant"})), true);
+  const color = colorRow.querySelector("input");
+  color.addEventListener("change", () => set("led_color")(color.value).catch((error) => toast(error.message, true)));
+  const effect = link("led_effect", choice("Effet", "", String(c.led_effect), [["0", "Fixe"], ["1", "Respiration"], ["2", "Clignotement"], ["3", "Arc-en-ciel"]], (v) => set("led_effect")(Number(v))));
+  const help = {
+    etat: "Vert quand tout va bien",
+    batterie: "Du vert au rouge. Respire pendant la charge",
+    cpu: "Du vert au rouge selon la charge", temp: "Vert jusqu'à 40 °C, rouge à 80 °C",
+    wifi: "Du vert au rouge selon le signal, bleu en point d'accès, rouge clignotant sans réseau",
+    usb: "Bleu si une image est branchée au PC, violet en mode clé USB, sinon éteint", fixe: "", script: "",
+  };
+  const mode = link("led_mode", choice("Le voyant indique", help[c.led_mode] || " ", c.led_mode, Object.entries(s.led.modes), set("led_mode")));
+  const alert = link("led_alert", toggle("Alerte batterie", "Clignote en rouge à 15 % et moins, sauf en charge", c.led_alert, set("led_alert")));
+
+  const code = el("textarea", {value: s.led.script, spellcheck: false, rows: 18, maxLength: 8000, ariaLabel: "Script du voyant", autocapitalize: "off"});
+  const problem = el("p", {id: "led-error", className: "notice bad", style: "margin:0", hidden: !s.led.error, textContent: s.led.error});
+  let saved = s.led.script;
+  code.onkeydown = (ev) => {
+    if (ev.key === "Tab" && !ev.shiftKey) {
+      ev.preventDefault();
+      code.setRangeText("    ", code.selectionStart, code.selectionEnd, "end");
+    }
+  };
+  const save = el("button", {className: "main", textContent: "Enregistrer et lancer", onclick: async () => {
+    save.disabled = true;
+    try {
+      const next = await post("/ecran/script", {code: code.value});
+      saved = next.led.script;
+      show(next);
+      if (!next.led.error) {
+        toast("Script lancé");
+      }
+    } catch (error) {
+      toast(error.message, true);
+    }
+    save.disabled = false;
+  }});
+  const script = el("form", {onsubmit: (ev) => ev.preventDefault()}, code, problem,
+    el("div", {className: "tools"}, save, el("button", {type: "button", textContent: "Remettre l'exemple", onclick: async () => {
+      if (code.value === s.led.example || await ask("Remettre l'exemple ?", "Le texte du script sera remplacé. Rien n'est enregistré avant ton clic sur Enregistrer.", "Remettre")) {
+        code.value = s.led.example;
+      }
+    }})),
+    el("small", {textContent: "En Python. Il tourne à part, sans accès au système ni aux fichiers protégés du Pi, et s'arrête s'il bloque plus de 2 secondes."}));
+
+  const rest = el("div", {}, mode, colorRow, effect,
+    link("led_light", slider("Luminosité du voyant", "", c.led_light, 1, 100, 1, "%", set("led_light")), true), alert,
+    link("led_sleep", toggle("S'éteint avec l'écran", "", c.led_sleep, set("led_sleep"))),
+    link("led_swap", toggle("Échanger rouge et vert", "À activer si le rouge s'affiche en vert : ça dépend de la LED", c.led_swap, set("led_swap"))), script);
+  rest.className = "rows";
+  const show = (next) => {
+    const n = next.settings;
+    rest.hidden = !n.led;
+    colorRow.hidden = n.led_mode !== "fixe" || n.led_effect === 3;
+    effect.hidden = n.led_mode !== "fixe";
+    script.hidden = n.led_mode !== "script";
+    alert.hidden = ["fixe", "script"].includes(n.led_mode);
+    mode.querySelector("small").textContent = help[n.led_mode];
+    problem.hidden = !next.led.error;
+    problem.textContent = next.led.error;
+    if (next.led.script !== saved && code.value === saved) {
+      code.value = saved = next.led.script;
+    }
+  };
+  show(s);
+  updates.push(show);
+  return section("Voyant", link("led", toggle("Allumé", "La petite LED RVB du RP2040", c.led, set("led"))), rest);
+}
+
+// Le Pi répond seulement quand quelque chose change : image ou réglage.
+async function watch(canvas, turn, sync, rev) {
   const pen = canvas.getContext("2d");
   const picture = pen.createImageData(128, 64);
+  let frames = -1;
   while (turn === mirror) {
-    if (canvas.isConnected && !document.hidden) {
-      try {
-        const bytes = Uint8Array.from(atob((await get("/ecran/image")).image), (ch) => ch.charCodeAt(0));
+    if (document.hidden || !canvas.offsetParent) {
+      await new Promise((done) => setTimeout(done, 400));
+      if (!canvas.isConnected) {
+        return;
+      }
+      continue;
+    }
+    try {
+      const next = await post("/ecran/watch", {rev, frames});
+      if (next.frames !== frames) {
+        frames = next.frames;
+        const bytes = Uint8Array.from(atob(next.image), (ch) => ch.charCodeAt(0));
         for (let y = 0; y < 64; y++) {
           for (let x = 0; x < 128; x++) {
             const on = bytes[(y >> 3) * 128 + x] >> (y & 7) & 1;
@@ -340,13 +473,14 @@ async function watch(canvas, turn) {
           }
         }
         pen.putImageData(picture, 0, 0);
-      } catch {
-        await new Promise((done) => setTimeout(done, 2000));
       }
-    }
-    await new Promise((done) => setTimeout(done, 150));
-    if (!canvas.isConnected && current !== "ecran") {
-      return;
+      if (next.rev !== rev) {
+        const now = await get("/ecran");
+        rev = now.rev;
+        sync(now);
+      }
+    } catch {
+      await new Promise((done) => setTimeout(done, 2000));
     }
   }
 }

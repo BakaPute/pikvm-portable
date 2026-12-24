@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from commun import Refus, UnixHTTP, need, run
+from voyant import COLORS, MODES
 from ecran import Page, action, address, bascule, choix, cpu, heat, info, lien, memory, nombre, saisie
 
 IMAGES = ('.iso', '.img', '.raw', '.dd', '.bin', '.ima', '.vfd')
@@ -132,7 +133,7 @@ def pages(ui):
             'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour',
             'Tourner vite : par 10', 'Appui 3 s : éteindre', '',
             'Appuyer + tourner :', ' accueil : luminosité', ' liste : sauter de 4', ' saisie : abc/ABC/123', '',
-            'Saisie, appui 0,5 s :', ' efface une lettre', 'QR : clic = inverser'])
+            'Saisie, appui 0,5 s :', ' efface une lettre', 'Réglage, appui 0,5 s :', ' annule', 'QR : clic = inverser'])
 
     def home_menu():
         return [action('QR de la page web', web_qr), action('QR du Wi-Fi', wifi_qr), action("Mode d'emploi", help_text),
@@ -440,13 +441,41 @@ def pages(ui):
             return change
         return [bascule(ui.pages[p].title, p in shown, toggle(p), key=p) for p in ui.ordered() if p != 'ecran']
 
+    def led_menu():
+        c = ui.config()
+        rows = [bascule('Allumé', c['led'], lambda on: ui.configure(led=on))]
+        if not c['led']:
+            return rows
+        rows += [lien('Suit', led_modes, MODES[c['led_mode']][:9]),
+                 nombre('Luminosité', c['led_light'], lambda v: ui.configure(led_light=v), 1, 100, 1, '%', live=lambda v: ui.try_out(led_light=v), key='force')]
+        if c['led_mode'] == 'fixe':
+            rows += [lien('Couleur', led_colors), lien('Effet', led_effects)]
+        return rows
+
+    def led_modes():
+        now = ui.config()['led_mode']
+        return [choix(name, now == mode, lambda m=mode: ui.configure(led_mode=m)) for mode, name in MODES.items()]
+
+    def led_colors():
+        now = ui.config()['led_color']
+        return [choix(name.capitalize(), now == f'#{value:06x}', lambda v=value: ui.configure(led_color=f'#{v:06x}'))
+                for name, value in COLORS.items() if value]
+
+    def led_effects():
+        now = ui.config()['led_effect']
+        return [choix(name, now == i, lambda i=i: ui.configure(led_effect=i)) for i, name in enumerate(('Fixe', 'Respiration', 'Clignotement', 'Arc-en-ciel'))]
+
+    def speed_menu():
+        now = ui.config()['speed']
+        return [choix(name, now == i, lambda i=i: ui.configure(speed=i)) for i, name in enumerate(('Toujours de 1', 'Calme', 'Normale', 'Rapide'))]
+
     def screen_menu():
         c = ui.config()
-        return [nombre('Luminosité', c['light'], lambda v: ui.configure(light=v), 1, 100, 1, '%', live=lambda v: ui.send_config(v)),
+        return [nombre('Luminosité', c['light'], lambda v: ui.configure(light=v), 1, 100, 1, '%', live=lambda v: ui.try_out(light=v)),
                 lien('Mise en veille', sleep_menu), lien('Pages affichées', visible_menu, len(ui.visible())),
                 bascule('Molette inversée', c['reverse'], lambda on: ui.configure(reverse=on)),
                 bascule('Écran retourné', c['rotate'], lambda on: ui.configure(rotate=on)),
-                bascule('Voyant lumineux', c['led'], lambda on: ui.configure(led=on)),
+                lien('Voyant', led_menu), lien('Vitesse de réglage', speed_menu),
                 action("Mode d'emploi", help_text), info('Version', ui.version)]
 
     return [
