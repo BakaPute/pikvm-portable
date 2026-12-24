@@ -205,7 +205,7 @@ function generic(id) {
   };
   return [...section(module.name, ...module.settings.map((f) => {
     const value = module.values[f.key];
-    const help = [f.help, f.unit && `En ${f.unit}`, f.type === "number" && f.min !== undefined && f.max !== undefined ? `de ${f.min} à ${f.max}` : ""].filter(Boolean).join(", ");
+    const help = [f.help, f.unit && `En ${f.unit}`, f.type === "number" && f.min !== undefined && f.max !== undefined ? `de ${f.min} à ${f.max}` : ""].filter(Boolean).join(" · ");
     if (f.type === "switch") {
       return toggle(f.label || f.key, help, value, set(f.key));
     }

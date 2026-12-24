@@ -27,6 +27,11 @@ Chaque nouveau module doit déclarer ses réglages dans son `manifest.yaml`. Son
 La page du module lit ses valeurs avec `get("/modules")` de `/portable/ui.js`, clé `<nom>`, champ `values`.
 Styles et composants communs : `/portable/ui.css` et `/portable/ui.js`. Valeurs enregistrées : `/etc/kvmd/portable.json`.
 
+## Images ISO
+
+Le bouton « Préparer » du menu ISO passe la partition des images en exFAT. PiKVM l'utilise normalement, et le mode clé USB la prête telle quelle au PC, jamais les deux à la fois. L'ancien `/etc/fstab` est gardé dans `/etc/fstab.portable-orig` (ne pas le remettre sans reformater la partition en ext4).
+Après un redémarrage, le Pi reprend toujours la partition.
+
 ## Service
 
 `portable-api.service` (`api.py`) gère les réglages et le Wi-Fi. Journal : `journalctl -u portable-api`.

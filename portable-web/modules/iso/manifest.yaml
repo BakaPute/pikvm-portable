@@ -1,0 +1,13 @@
+name: ISO
+description: Images, dossiers et mode clé USB
+icon: modules/iso/icone.svg
+path: modules/iso
+place: 5
+enabled: true
+settings:
+  - {key: drive, label: Brancher les images comme, type: select, default: auto, help: "Automatique : les .iso en lecteur CD, le reste en clé USB", options: [[auto, Automatique], [cdrom, Lecteur CD], [flash, Clé USB]]}
+  - {key: replug, label: Reconnecter l'USB si nécessaire, type: switch, default: true, help: "Lors du passage de CD à clé, le PC ne voit le changement qu'après une seconde sans clavier ni souris"}
+  - {key: readonly, label: Protéger la clé USB en écriture, type: switch, default: false, help: "En mode clé USB, le PC peut lire les images mais pas les modifier"}
+  - {key: sort, label: Trier par, type: select, default: name, options: [[name, Nom], [time, Plus récents d'abord], [size, Plus gros d'abord]]}
+  - {key: limit, label: Limiter la vitesse d'envoi, type: number, min: 0, max: 200, default: 0, unit: Mbit/s, help: "0 = aucune limite. Utile pour garder une vidéo fluide pendant un envoi"}
+  - {key: keep, label: Garder les envois interrompus, type: number, min: 1, max: 30, default: 7, unit: jours}

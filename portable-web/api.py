@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Service de l'interface Portable : réglages du Pi et Wi-Fi.
+"""Service de l'interface Portable : réglages du Pi, Wi-Fi et images ISO.
 
 Écoute sur un socket Unix réservé à nginx, derrière la connexion PiKVM.
 """
 import contextlib
-import fcntl
 import grp
 import hashlib
-import http.client
 import json
 import os
 import re
@@ -15,17 +13,21 @@ import shutil
 import socket
 import socketserver
 import subprocess
-import tempfile
+import sys
 import threading
 import time
 import zoneinfo
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import parse_qsl, quote
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # noqa: E402
+from iso import Iso  # noqa: E402
+
 IFACE = 'wlan0'
-RUN = Path('/run/portable')
 CTRL = Path('/run/wpa_supplicant')
 CONF = Path(f'/etc/wpa_supplicant/wpa_supplicant-{IFACE}.conf')
 UNIT = f'wpa_supplicant@{IFACE}.service'
@@ -35,7 +37,6 @@ EXTRAS = Path('/usr/share/kvmd/extras')
 REGDOM = Path('/etc/conf.d/wireless-regdom')
 LOCALTIME = Path('/etc/localtime')
 HOSTNAME = Path('/etc/hostname')
-KVMD = '/run/kvmd/kvmd.sock'
 CONFIRM = 300  # secondes pour confirmer un nouveau réseau
 SERVICES = {'webterm': 'kvmd-webterm.service', 'vnc': 'kvmd-vnc.service'}
 BUILTIN = {'webterm': {'name': 'Terminal', 'settings': [
@@ -47,64 +48,6 @@ BUILTIN = {'webterm': {'name': 'Terminal', 'settings': [
     {'key': 'cursorBlink', 'label': 'Curseur clignotant', 'type': 'switch', 'default': True},
     {'key': 'scrollback', 'label': 'Lignes gardées en mémoire', 'type': 'number', 'min': 200, 'max': 20000, 'default': 2000},
 ]}}
-
-
-class Refus(Exception):
-    """Erreur à montrer telle quelle à l'utilisateur."""
-
-
-def run(*args, data=None, timeout=30):
-    return subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout, check=False)
-
-
-def need(ok, message):
-    if not ok:
-        raise Refus(message)
-
-
-# ===== Écriture sur la carte (système en lecture seule) =====
-
-WRITE = threading.RLock()
-
-
-def readonly():
-    for line in Path('/proc/mounts').read_text().splitlines():
-        fields = line.split()
-        if fields[1] == '/':
-            state = 'ro' in fields[3].split(',')
-    return state
-
-
-@contextlib.contextmanager
-def writable():
-    with WRITE, open(RUN / 'rw.lock', 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        was_ro = readonly()
-        if was_ro:
-            need(run('rw').returncode == 0, "Impossible d'écrire sur la carte SD")
-        try:
-            yield
-        finally:
-            os.sync()
-            for _ in range(10 if was_ro else 0):
-                if run('ro').returncode == 0:
-                    break
-                time.sleep(1)
-
-
-def write(path, text, mode=0o644):
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.portable-')
-    try:
-        with os.fdopen(fd, 'w') as file:
-            file.write(text)
-            file.flush()
-            os.fsync(file.fileno())
-        os.chmod(tmp, mode)
-        os.replace(tmp, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(tmp)
-        raise
 
 
 # ===== Réglages des modules =====
@@ -283,13 +226,6 @@ def set_video(data):
                 write(VIDEO, previous)
     need(valid, 'PiKVM a refusé ces valeurs, rien n\'a été changé')
     return video()
-
-
-class UnixHTTP(http.client.HTTPConnection):
-    def connect(self):
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(15)
-        self.sock.connect(KVMD)
 
 
 def set_password(data):
@@ -672,11 +608,12 @@ class Wifi:
 
 
 WIFI = Wifi()
+ISO = Iso(lambda: modules().get('iso', {}).get('values', {}))
 GET = {'/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
-       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending}
+       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state}
 POST = {'/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
         '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
-        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order}
+        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **ISO.routes()}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -695,32 +632,52 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        with contextlib.suppress(OSError):  # Le navigateur est peut-être déjà parti
+            self.end_headers()
+            self.wfile.write(body)
 
     def handle_call(self, call):
         try:
             self.answer(200, {'ok': True, 'result': call()})
         except Refus as error:
             self.answer(409, {'ok': False, 'error': str(error)})
-        except BrokenPipeError:
-            pass
         except Exception as error:  # pylint: disable=broad-except
             print(self.path, type(error).__name__, error, flush=True)
             self.answer(500, {'ok': False, 'error': 'Erreur interne du service Portable'})
 
     def do_GET(self):  # pylint: disable=invalid-name
-        call = GET.get(self.path)
-        if call:
+        path, _, query = self.path.partition('?')
+        call = GET.get(path)
+        if path == '/iso/file':
+            self.send_file(dict(parse_qsl(query)))
+        elif call:
             self.handle_call(call)
         else:
             self.answer(404, {'ok': False, 'error': 'Inconnu'})
 
+    def send_file(self, query):
+        """nginx envoie lui-même le fichier, reprise comprise."""
+        try:
+            path, name = ISO.download(query.get('path', ''))
+        except Refus as error:
+            self.answer(409, {'ok': False, 'error': str(error)})
+            return
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Disposition', f"attachment; filename*=UTF-8''{quote(name, safe='')}")
+        self.send_header('X-Accel-Redirect', '/portable/files/' + quote(path))
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
     def do_POST(self):  # pylint: disable=invalid-name
+        path, _, query = self.path.partition('?')
+        if path == '/iso/chunk' and self.headers.get('X-Portable') == '1':
+            self.handle_call(lambda: ISO.chunk(dict(parse_qsl(query)), self.rfile, int(self.headers.get('Content-Length', 0))))
+            return
         call = POST.get(self.path)
         size = self.headers.get('Content-Length', '')
         # L'en-tête X-Portable empêche un autre site d'envoyer une commande.
-        if not call or self.headers.get('X-Portable') != '1' or not size.isdigit() or int(size) > 4096:
+        if not call or self.headers.get('X-Portable') != '1' or not size.isdigit() or int(size) > 262144:
             self.answer(400, {'ok': False, 'error': 'Demande invalide'})
             return
         try:
@@ -749,6 +706,7 @@ def main():
         with contextlib.suppress(Refus):
             set_power_save(saved)
     threading.Thread(target=WIFI.prepare, daemon=True).start()
+    threading.Thread(target=ISO.watch, daemon=True).start()
     server.serve_forever()
 
 

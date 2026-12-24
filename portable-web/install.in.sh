@@ -4,7 +4,7 @@
 set -uo pipefail
 
 EXTRAS=/usr/share/kvmd/extras
-MODULES="portable wifi reglages"
+MODULES="portable iso wifi reglages"
 UNIT=/etc/systemd/system/portable-api.service
 API=/run/portable/api.sock
 CSS=/etc/kvmd/web.css
@@ -98,6 +98,8 @@ main() {
 	[ -d "$EXTRAS" ] && [ -f "$CSS" ] || die "installation PiKVM non reconnue"
 	[ -f "$CONF" ] && grep -q 'extras/\*/nginx.ctx-server.conf' "$CONF" || die "configuration nginx non reconnue"
 	systemctl is-active -q kvmd-nginx || die "kvmd-nginx n'est pas actif"
+	grep -qs '^/dev/' /sys/kernel/config/usb_gadget/kvmd/functions/mass_storage.usb0/lun.0/file \
+		&& die "le mode clé USB est actif, termine-le d'abord dans le menu ISO"
 	check_nginx || die "nginx signale déjà une erreur, rien n'a été modifié"
 
 	mkdir -p /run/portable && exec 9>/run/portable/rw.lock && flock -w 60 9 || die "une autre écriture est en cours"

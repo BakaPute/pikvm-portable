@@ -261,6 +261,9 @@ window.portable = {
       draw();
     }
   },
+  open(id) {
+    location.hash = `#/${id}`;
+  },
   settings(id, values) {
     settings[id] = values;
   },

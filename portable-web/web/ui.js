@@ -27,7 +27,7 @@ async function call(url, options) {
   }
   const data = await answer.json().catch(() => ({}));
   if (!answer.ok) {
-    throw new Error(data.error || (answer.status === 502 ? "Le service Portable du Pi ne répond pas" : `Erreur ${answer.status}`));
+    throw new Error(data.error || data.result?.error_msg || (answer.status === 502 ? "Le service Portable du Pi ne répond pas" : `Erreur ${answer.status}`));
   }
   return data.result;
 }
@@ -62,5 +62,24 @@ export function ask(title, text, okay, danger = false) {
   });
 }
 
+export function askText(title, label, value, okay) {
+  return new Promise((resolve) => {
+    const input = el("input", {value, required: true, maxLength: 4000, autocomplete: "off", autocapitalize: "off", spellcheck: false});
+    const box = el("dialog", {}, el("form", {method: "dialog", className: "plain"},
+      el("h2", {textContent: title}), el("label", {}, label, input),
+      el("div", {className: "tools"},
+        el("button", {type: "button", textContent: "Annuler", onclick: () => box.close("")}),
+        el("button", {className: "main", value: "ok", textContent: okay}))));
+    box.onclose = () => {
+      box.remove();
+      resolve(box.returnValue === "ok" ? input.value.trim() : null);
+    };
+    document.body.append(box);
+    box.showModal();
+    const dot = value.lastIndexOf(".");
+    input.setSelectionRange(0, dot > 0 ? dot : value.length);
+  });
+}
+
 // Coquille de l'interface : ouvrir ou recharger un autre module.
-export const shell = () => (window.parent !== window ? window.parent.portable : null) || {isOpen: () => false, reload() {}, settings() {}};
+export const shell = () => (window.parent !== window ? window.parent.portable : null) || {isOpen: () => false, reload() {}, settings() {}, open() {}};
