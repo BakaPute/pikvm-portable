@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Service de l'interface Portable : réglages du Pi, Wi-Fi et images ISO.
+"""Service de l'interface Portable : réglages du Pi, Wi-Fi, images ISO et écran.
 
 Écoute sur un socket Unix réservé à nginx, derrière la connexion PiKVM.
 """
@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import socketserver
@@ -25,6 +26,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # noqa: E402
+from ecran import Ecran  # noqa: E402
 from iso import Iso  # noqa: E402
 
 IFACE = 'wlan0'
@@ -35,6 +37,8 @@ STORE = Path('/etc/kvmd/portable.json')
 VIDEO = Path('/etc/kvmd/override.d/0100-portable.yaml')
 EXTRAS = Path('/usr/share/kvmd/extras')
 REGDOM = Path('/etc/conf.d/wireless-regdom')
+NETWORKD = Path('/run/systemd/network')
+HOTSPOT_NET = '05-portable-hotspot.network'
 LOCALTIME = Path('/etc/localtime')
 HOSTNAME = Path('/etc/hostname')
 CONFIRM = 300  # secondes pour confirmer un nouveau réseau
@@ -57,6 +61,15 @@ def store():
         return json.loads(STORE.read_text())
     except (OSError, ValueError):
         return {}
+
+
+def save_store(key, value):
+    with WRITE:
+        saved = store()
+        if saved.get(key) != value:
+            saved[key] = value
+            with writable():
+                write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
 
 
 def schemas():
@@ -271,7 +284,11 @@ def fields(text):
 
 
 class Wifi:
+    HOTSPOT_IP = '192.168.50.1'
+
     def __init__(self):
+        self.hotspot = None  # {'id', 'ssid', 'password'} quand le Pi fait point d'accès
+        self.nearby = []
         self.lock = threading.RLock()
         self.counter = 0
         self.problem = 'Préparation du Wi-Fi…'
@@ -356,6 +373,12 @@ class Wifi:
 
     def recover(self):
         """Service relancé pendant un essai : retour au réseau précédent."""
+        for line in self.ask('LIST_NETWORKS').splitlines()[1:]:  # Point d'accès resté actif
+            number, name = line.split('\t')[:2]
+            if self.ask(f'GET_NETWORK {number} mode') == '2':
+                values = modules()['wifi']['values']
+                key = values['ap_password'] if len(values.get('ap_password') or '') >= 8 else store().get('hotspot_key', '')
+                self.hotspot = {'id': int(number), 'ssid': unescape(name), 'password': key}
         pending = RUN / 'pending.json'
         if pending.exists():
             data = json.loads(pending.read_text())
@@ -366,11 +389,20 @@ class Wifi:
     def status(self):
         return fields(self.ask('STATUS'))
 
+    def now(self):
+        """Nom du réseau actuel et quelques détails, pour l'écran."""
+        status = self.status()
+        if status.get('wpa_state') != 'COMPLETED':
+            return '', []
+        signal = fields(self.ask('SIGNAL_POLL'))
+        band = '5 GHz' if signal.get('FREQUENCY', '2').startswith('5') else '2,4 GHz'
+        return unescape(status.get('ssid', '')), [f"Signal {signal.get('RSSI', '?')} dBm", f"{signal.get('LINKSPEED', '?')} Mb/s {band}"]
+
     def networks(self):
         rows = []
         for line in self.ask('LIST_NETWORKS').splitlines()[1:]:
             parts = line.split('\t')
-            if len(parts) >= 4:
+            if len(parts) >= 4 and not (self.hotspot and parts[0] == str(self.hotspot['id'])):
                 priority = self.ask(f'GET_NETWORK {parts[0]} priority')
                 rows.append({'id': int(parts[0]), 'ssid': unescape(parts[1]), 'current': '[CURRENT]' in parts[3],
                              'open': self.ask(f'GET_NETWORK {parts[0]} key_mgmt') == 'NONE',
@@ -390,7 +422,7 @@ class Wifi:
             job = {'state': 'idle'}
         if 'until' in job:
             job['remaining'] = max(0, int(job.pop('until') - time.monotonic()))
-        return {'problem': '', 'job': job, 'networks': self.networks(), 'status': {
+        return {'problem': '', 'job': job, 'networks': self.networks(), 'hotspot': self.hotspot and {**self.hotspot, 'ip': self.HOTSPOT_IP}, 'status': {
             'online': online, 'ssid': unescape(status.get('ssid', '')) if online else '', 'ip': status.get('ip_address', ''),
             'gateway': self.gateway(), 'signal': number('RSSI'), 'speed': number('LINKSPEED'), 'frequency': number('FREQUENCY')}}
 
@@ -400,6 +432,14 @@ class Wifi:
 
     def scan(self):
         self.free()
+        try:
+            self.nearby = self.search()
+        except Refus:
+            if not (self.hotspot and self.nearby):
+                raise  # En point d'accès, la carte ne sait pas toujours chercher
+        return self.nearby
+
+    def search(self):
         with self.channel(15) as sock:
             sock.send(b'ATTACH')
             sock.recv(4096)
@@ -432,9 +472,12 @@ class Wifi:
         need(self.job['state'] not in ('connecting', 'confirm'), 'Un changement de réseau est déjà en cours')
 
     def save(self):
-        self.do('ENABLE_NETWORK all')
+        if not self.hotspot:
+            self.do('ENABLE_NETWORK all')
         with writable():
             answer = self.ask('SAVE_CONFIG')
+            if self.hotspot:  # Le point d'accès ne doit jamais revenir tout seul au démarrage
+                write(CONF, re.sub(r'\nnetwork=\{[^}]*?\n\s*mode=2\n.*?\n\}\n', '\n', CONF.read_text().replace('\n\tdisabled=1', ''), flags=re.S), 0o600)
             with contextlib.suppress(OSError):
                 os.chmod(CONF, 0o600)
         need(answer == 'OK', "La configuration Wi-Fi n'a pas pu être enregistrée")
@@ -468,6 +511,96 @@ class Wifi:
             raise
         return int(new)
 
+    # --- Mots de passe gardés pour le QR ---
+
+    def password(self, ssid):
+        """'' si le réseau est ouvert, None si le mot de passe est inconnu."""
+        kept = store().get('wifi_keys', {})
+        if ssid in kept:
+            return kept[ssid]
+        if any(n['ssid'] == ssid and n['open'] for n in self.networks()):
+            return ''
+        for path in (CONF, CONF.with_name(CONF.name + '.portable-orig')):
+            with contextlib.suppress(OSError):  # wpa_passphrase laisse le mot de passe en commentaire
+                for block in re.findall(r'network=\{(.*?)\n\}', path.read_text(), re.S):
+                    name, key = re.search(r'(?m)^\s*ssid="(.*)"$', block), re.search(r'(?m)^\s*#?psk="(.*)"$', block)
+                    if name and key and name[1] == ssid:
+                        return key[1]
+        return None
+
+    def keep(self, ssid, password):
+        need(re.fullmatch(r'[\x20-\x7e]{8,63}', password), 'Mot de passe : 8 à 63 caractères')
+        if modules()['wifi']['values'].get('keep', True):
+            save_store('wifi_keys', {**store().get('wifi_keys', {}), ssid: password})
+
+    # --- Point d'accès ---
+
+    def hotspot_files(self, on):
+        if on:
+            NETWORKD.mkdir(parents=True, exist_ok=True)
+            os.chmod(NETWORKD.parent, 0o755)
+            write(NETWORKD / HOTSPOT_NET, f"""[Match]
+Name={IFACE}
+
+[Network]
+Address={self.HOTSPOT_IP}/24
+DHCPServer=yes
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+
+[DHCPServer]
+PoolOffset=10
+PoolSize=50
+EmitDNS=no
+EmitRouter=no
+""")
+        else:
+            (NETWORKD / HOTSPOT_NET).unlink(missing_ok=True)
+        run('networkctl', 'reload')
+        run('networkctl', 'reconfigure', IFACE)
+
+    def hotspot_on(self, _data=None):
+        with self.lock:
+            self.free()
+            need(not self.hotspot, "Le point d'accès est déjà actif")
+            with contextlib.suppress(Refus):
+                self.scan()  # Tant que la carte sait encore chercher
+            values = modules()['wifi']['values']
+            ssid = (values.get('ap_name') or 'PiKVM').encode()[:32].decode(errors='ignore')
+            password = store().get('hotspot_key') or ''
+            if re.fullmatch(r'[\x20-\x7e]{8,63}', values.get('ap_password') or ''):
+                password = values['ap_password']
+            elif not password:
+                password = ''.join(secrets.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(8))
+                save_store('hotspot_key', password)
+            new = self.ask('ADD_NETWORK')
+            need(new.isdigit(), "Impossible de créer le point d'accès")
+            try:
+                psk = hashlib.pbkdf2_hmac('sha1', password.encode(), ssid.encode(), 4096, 32).hex()
+                for key, value in (('ssid', ssid.encode().hex()), ('mode', '2'), ('frequency', '2437'), ('key_mgmt', 'WPA-PSK'),
+                                   ('proto', 'RSN'), ('pairwise', 'CCMP'), ('group', 'CCMP'), ('psk', psk)):
+                    self.do(f'SET_NETWORK {new} {key} {value}', "La carte Wi-Fi ne sait pas faire point d'accès")
+                self.hotspot = {'id': int(new), 'ssid': ssid, 'password': password}
+                self.hotspot_files(True)
+                self.do(f'SELECT_NETWORK {new}')
+                self.wait_link(new, 20)
+                for _ in range(20):
+                    if self.HOTSPOT_IP in run('ip', '-4', 'addr', 'show', 'dev', IFACE).stdout:
+                        return self.state()
+                    time.sleep(0.5)
+                raise Refus("Le point d'accès n'a pas démarré")
+            except BaseException:
+                self.hotspot_off()
+                raise
+
+    def hotspot_off(self, _data=None):
+        with self.lock:
+            need(self.hotspot, "Le point d'accès est déjà arrêté")
+            old, self.hotspot = self.hotspot, None
+            self.hotspot_files(False)
+            self.rollback(None, old['id'])
+        return self.state()
+
     def replace_same(self, new):
         """Un réseau enregistré deux fois : le nouveau hérite de la priorité."""
         rows = self.networks()
@@ -485,6 +618,8 @@ class Wifi:
             new = self.add(data)
             self.replace_same(new)
             self.save()
+            if data.get('security') != 'open':
+                self.keep(data['ssid'], data['password'])
         return self.state()
 
     def find(self, data):
@@ -499,6 +634,9 @@ class Wifi:
             need(not row['current'], "Le Pi utilise ce réseau. Connecte-le d'abord à un autre.")
             self.do(f'REMOVE_NETWORK {row["id"]}')
             self.save()
+            kept = store().get('wifi_keys', {})
+            if row['ssid'] in kept:
+                save_store('wifi_keys', {k: v for k, v in kept.items() if k != row['ssid']})
         return self.state()
 
     def order(self, data):
@@ -517,6 +655,8 @@ class Wifi:
             added = 'id' not in data
             row = None if added else self.find(data)
             current = next((n for n in self.networks() if n['current']), None)
+            if self.hotspot:
+                current = {'id': self.hotspot['id'], 'ssid': self.hotspot['ssid']}
             need(not (current and self.status().get('wpa_state') == 'COMPLETED' and current['ssid'] == data.get('ssid')),
                  'Le Pi est déjà connecté à ce réseau')
             new = self.add(data) if added else row['id']
@@ -524,27 +664,38 @@ class Wifi:
             self.confirmed.clear()
             write(RUN / 'pending.json', json.dumps({'previous': previous, 'new': new, 'added': added}), 0o600)
             self.job = {'state': 'connecting', 'ssid': data['ssid'], 'previous': current['ssid'] if current else ''}
-            threading.Thread(target=self.switch, args=(previous, new, added), daemon=True).start()
+            threading.Thread(target=self.switch, args=(previous, new, added, data), daemon=True).start()
         return self.state()
 
-    def switch(self, previous, new, added):
+    def switch(self, previous, new, added, data):
         ssid = self.job['ssid']
         back = self.job['previous']
+        local = data.get('local') or self.hotspot  # Devant l'écran, ou depuis le point d'accès
         try:
-            time.sleep(1.5)  # Laisse partir la réponse
+            time.sleep(0.1 if data.get('local') else 1.5)  # Laisse partir la réponse
+            if self.hotspot:
+                self.hotspot_files(False)
             self.do(f'SELECT_NETWORK {new}')
             self.wait_link(new)
             address = self.wait_address()
-            if previous is not None:
+            if previous is not None and not local:
                 self.job = {'state': 'confirm', 'ssid': ssid, 'previous': back, 'ip': address, 'until': time.monotonic() + CONFIRM}
                 need(self.confirmed.wait(CONFIRM), f"Personne n'a pu joindre le Pi sur « {ssid} »")
+            if self.hotspot:
+                self.ask(f"REMOVE_NETWORK {self.hotspot['id']}")
+                self.hotspot = None
             if added:
                 self.replace_same(new)
             self.save()
+            if data.get('password') and data.get('security') != 'open':
+                with contextlib.suppress(Refus):
+                    self.keep(ssid, data['password'])
             self.job = {'state': 'done', 'ssid': ssid, 'message': f'Connecté à « {ssid} »', 'ended': time.monotonic()}
         except Exception as error:  # pylint: disable=broad-except
             print('Wi-Fi:', type(error).__name__, error, flush=True)
             reason = str(error) if isinstance(error, Refus) else 'Erreur inattendue'
+            if self.hotspot:
+                self.hotspot_files(True)
             self.rollback(previous, new if added else None)
             self.job = {'state': 'error', 'ssid': ssid, 'message': reason + (f'. Retour à « {back} ».' if back else '.'), 'ended': time.monotonic()}
         finally:
@@ -585,7 +736,8 @@ class Wifi:
                         self.wait_link(previous, 25)
                 if added is not None:
                     self.ask(f'REMOVE_NETWORK {added}')
-                self.do('ENABLE_NETWORK all')
+                if not self.hotspot:
+                    self.do('ENABLE_NETWORK all')
                 if self.status().get('wpa_state') != 'COMPLETED':
                     self.ask('REASSOCIATE')
                 if shutil.which('networkctl'):
@@ -609,11 +761,14 @@ class Wifi:
 
 WIFI = Wifi()
 ISO = Iso(lambda: modules().get('iso', {}).get('values', {}))
+ECRAN = Ecran(WIFI, ISO, store, save_store)
 GET = {'/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
-       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state}
+       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen}
 POST = {'/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
         '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
-        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **ISO.routes()}
+        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **ISO.routes(),
+        '/wifi/hotspot': lambda d: WIFI.hotspot_on() if d.get('on') else WIFI.hotspot_off(),
+        '/ecran/set': ECRAN.set, '/ecran/pages': ECRAN.set_pages, '/ecran/update': ECRAN.update, '/ecran/move': ECRAN.inject}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -707,6 +862,9 @@ def main():
             set_power_save(saved)
     threading.Thread(target=WIFI.prepare, daemon=True).start()
     threading.Thread(target=ISO.watch, daemon=True).start()
+    ECRAN.load()
+    ECRAN.menus_reset()
+    ECRAN.start()
     server.serve_forever()
 
 

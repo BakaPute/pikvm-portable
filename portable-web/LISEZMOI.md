@@ -32,9 +32,34 @@ Styles et composants communs : `/portable/ui.css` et `/portable/ui.js`. Valeurs 
 Le bouton « Préparer » du menu ISO passe la partition des images en exFAT. PiKVM l'utilise normalement, et le mode clé USB la prête telle quelle au PC, jamais les deux à la fois. L'ancien `/etc/fstab` est gardé dans `/etc/fstab.portable-orig` (ne pas le remettre sans reformater la partition en ext4).
 Après un redémarrage, le Pi reprend toujours la partition.
 
+## Page sur l'écran du boîtier
+
+Un module ajoute sa page en posant `ecran.py` dans son dossier (prise en compte : `systemctl restart portable-api`). Elle apparaît dans Réglages > Écran, où l'on choisit son ordre et si elle est affichée.
+
+    from ecran import Page, action, bascule, choix, info, lien, nombre, saisie
+
+    def pages(ecran):
+        def carte():
+            # 'i' : un titre et jusqu'à 4 lignes de 18 caractères. 'g' : jauges (nom, pourcentage, texte)
+            return 'i', '21 °C', 'Relais ouvert'
+
+        def menu():
+            return [action('Appuyer sur Power', appuyer, 'Appuyer sur Power ?'),   # confirmation facultative
+                    bascule('Relais', etat, changer),                              # changer(True ou False)
+                    nombre('Durée', 5, regler, 1, 30, 1, 's'),
+                    saisie('Nom', renommer),
+                    lien('Plus', autre_menu), info('Version', '1.0')]
+
+        return [Page('gpio', 'GPIO', carte, menu, icon='', every=5)]
+
+Une action peut renvoyer un texte, affiché en bas de l'écran. `raise Refus('...')` (de `commun`) affiche un refus. `ecran.qr(texte, lignes)`, `ecran.show(titre, lignes)` et `ecran.busy(texte)` affichent un QR code, un texte et une attente. `icon` : 16 lignes de 16 caractères, `#` allumé.
+Une page en erreur est ignorée et signalée dans Réglages > Écran, les autres continuent.
+
+Le programme du RP2040 (`rp2040/ecran_rp2040.py`, assemblé par `rp2040/construire.py`) ne connaît aucun module : il n'a pas à changer.
+
 ## Service
 
-`portable-api.service` (`api.py`) gère les réglages et le Wi-Fi. Journal : `journalctl -u portable-api`.
+`portable-api.service` (`api.py`) gère l'écran, les réglages et le Wi-Fi. Journal : `journalctl -u portable-api`.
 Configuration Wi-Fi d'avant l'installation : `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf.portable-orig`.
 
 Retirer l'interface : `bash /usr/share/kvmd/extras/portable/portable-web.sh retirer`

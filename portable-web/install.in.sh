@@ -1,6 +1,6 @@
 #!/bin/bash
 # Interface Portable pour PiKVM.  bash portable-web.sh [installer|retirer]
-# Ne redémarre ni le Pi, ni KVMD, ni le RP2040 : nginx recharge sa configuration.
+# Ne redémarre ni le Pi, ni KVMD, ni le RP2040.
 set -uo pipefail
 
 EXTRAS=/usr/share/kvmd/extras
@@ -11,6 +11,8 @@ CSS=/etc/kvmd/web.css
 CONF=/run/kvmd/nginx.conf
 BEGIN='/* >>> portable-web */'
 END='/* <<< portable-web */'
+OLD=pikvm-bouton34  # Ancien service de l'écran, remplacé par portable-api
+OLD_WAS=
 SAVE=
 MODE=
 
@@ -44,6 +46,7 @@ finish() {
 		rm -f "$UNIT"
 		[ -f "$SAVE/unit" ] && cp -a "$SAVE/unit" "$UNIT"
 		cp -a "$SAVE/web.css" "$CSS"
+		[ -n "$OLD_WAS" ] && systemctl enable -q --now "$OLD"
 		start_api
 		check_nginx && systemctl reload kvmd-nginx
 	fi
@@ -122,6 +125,10 @@ main() {
 		chown -R root:root "$tmp/new" && chmod -R u=rwX,go=rX "$tmp/new" || die "droits"
 	fi
 	SAVE=$tmp
+	if [ "$mode" = installer ] && systemctl is-enabled -q "$OLD" 2>/dev/null; then
+		OLD_WAS=1
+		systemctl disable -q --now "$OLD" || die "arrêt de l'ancien service de l'écran"
+	fi
 
 	for m in $MODULES; do rm -rf "${EXTRAS:?}/${m:?}"; done
 	if [ "$mode" = installer ]; then
@@ -130,6 +137,7 @@ main() {
 	else
 		systemctl disable -q --now portable-api 2>/dev/null
 		rm -f "$UNIT"
+		[ -f "/etc/systemd/system/$OLD.service" ] && systemctl enable -q --now "$OLD"
 	fi
 	cat "$tmp/new.css" > "$CSS" || die "écriture du thème"
 

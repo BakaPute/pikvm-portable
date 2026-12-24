@@ -78,6 +78,12 @@ class Iso:
                 '/iso/hash': self.checksum, '/iso/cancel': self.cancel, '/iso/usb': self.usb, '/iso/replug': self.replug,
                 '/iso/format': self.format, '/iso/remount': self.remount}
 
+    @staticmethod
+    def lun_flag(name):
+        with contextlib.suppress(OSError):
+            return lun(name) == '1'
+        return False
+
     # ===== Stockage =====
 
     @staticmethod

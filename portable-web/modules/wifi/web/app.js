@@ -42,8 +42,10 @@ async function act(work, done) {
 }
 
 async function connect(target, label) {
-  const from = state.status.online ? state.status.ssid : "";
-  const okay = await ask(`Se connecter à « ${label} » ?`, from
+  const from = state.hotspot ? "le point d'accès" : state.status.online ? state.status.ssid : "";
+  const okay = await ask(`Se connecter à « ${label} » ?`, state.hotspot
+    ? "Le point d'accès va s'arrêter. Connecte ensuite cet appareil au même réseau que le Pi : sa nouvelle adresse sera sur son écran.\n\nSi la connexion échoue, le point d'accès revient."
+    : from
     ? `Le Pi va quitter « ${from} » et son adresse peut changer.\n\nSi personne ne peut le joindre sur le nouveau réseau, il revient tout seul à « ${from} » après 5 minutes.`
     : "Le Pi va essayer ce réseau.", "Se connecter");
   if (okay && await act(() => post("/wifi/connect", target))) {
@@ -143,6 +145,7 @@ function draw() {
   $("now").replaceChildren(el("div", {className: "row"}, bars(s.online ? s.signal : null),
     el("div", {className: "grow"}, el("strong", {textContent: s.online ? s.ssid : "Non connecté"}),
       el("small", {textContent: s.online ? details.filter(Boolean).join(" · ") : "Le Pi cherche un réseau enregistré"}))));
+  drawHotspot();
   $("scan").disabled = busy();
   $("scan").textContent = working === "scan" ? "Recherche…" : "Rechercher";
   if (formFor) { // Ne pas effacer une saisie en cours
@@ -168,6 +171,26 @@ function draw() {
   $("other").hidden = !formFor?.manual;
   $("other").replaceChildren(formFor?.manual ? form(null) : "");
   document.querySelector("form input")?.focus();
+}
+
+function drawHotspot() {
+  const spot = state.hotspot;
+  const toggle = el("input", {type: "checkbox", className: "switch", checked: Boolean(spot), ariaLabel: "Point d'accès", disabled: busy()});
+  toggle.onchange = async () => {
+    const on = toggle.checked;
+    toggle.checked = !on;
+    if (!await ask(on ? "Créer le point d'accès ?" : "Arrêter le point d'accès ?", on
+      ? "Le Pi quitte son réseau actuel et crée le sien. Cette page va se couper : le nom, le mot de passe et un QR code sont dans la page Wi-Fi de l'écran du boîtier.\n\nPour revenir, coupe-le depuis l'écran, depuis cette page, ou redémarre le Pi."
+      : "Le Pi retourne sur un réseau enregistré à portée. Cette page va se couper.", on ? "Créer" : "Arrêter")) {
+      return;
+    }
+    working = true;
+    draw();
+    post("/wifi/hotspot", {on}).then((next) => { state = next; }, (error) => { if (!error.offline) { toast(error.message, true); } }).finally(() => { working = false; draw(); });
+  };
+  $("ap").replaceChildren(el("div", {className: "row"},
+    el("div", {className: "grow"}, el("strong", {textContent: "Point d'accès"}),
+      el("small", {textContent: spot ? `« ${spot.ssid} » · mot de passe ${spot.password} · https://${spot.ip}/` : "Rejoindre le Pi sans aucun réseau autour. S'active aussi depuis l'écran"})), toggle));
 }
 
 async function scan() {

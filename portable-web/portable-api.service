@@ -1,6 +1,5 @@
 [Unit]
-Description=PiKVM Portable - reglages et Wi-Fi
-After=wpa_supplicant@wlan0.service
+Description=PiKVM Portable - ecran, reglages et Wi-Fi
 
 [Service]
 ExecStart=/usr/bin/python3 -I -B -u /usr/share/kvmd/extras/portable/api.py

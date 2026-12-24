@@ -194,7 +194,8 @@ function wifi() {
     s.power_save === null ? null : toggle("Économie d'énergie", "Prolonge un peu la batterie, mais peut rendre la souris et la vidéo moins réactives", s.power_save, (v) => set({power_save: v})),
     s.regdom ? choice("Pays", "Fixe les canaux autorisés. Pris en compte au prochain démarrage du Pi", s.regdom.value,
       [...(s.regdom.value ? [] : [["", "Non défini"]]), ...s.regdom.options.map((c) => [c, `${country(c)} (${c})`]).sort((a, b) => a[1].localeCompare(b[1], "fr"))], (v) => set({regdom: v})) : null),
-  el("p", {className: "muted", style: "margin-top:16px", textContent: "Les réseaux se gèrent dans le menu Wi-Fi."})];
+  ...(state.modules.wifi ? generic("wifi") : []),
+  el("p", {className: "muted", style: "margin-top:16px", textContent: "Le nouveau nom ou mot de passe s'applique au prochain démarrage du point d'accès. Les réseaux se gèrent dans le menu Wi-Fi."})];
 }
 
 function generic(id) {
@@ -216,8 +217,142 @@ function generic(id) {
   })), ...reloadRow(id, module.name, "Ce qui tourne dans ce module sera fermé.")];
 }
 
+// ----- Écran du boîtier -----
+
+let mirror = 0;
+
+function screen() {
+  const holder = el("div", {}, el("p", {className: "muted", style: "margin-top:28px", textContent: "Lecture de l'écran…"}));
+  get("/ecran").then((s) => holder.replaceChildren(...screenPage(s, holder)), (error) => holder.replaceChildren(el("p", {className: "notice bad", textContent: error.message})));
+  return [holder];
+}
+
+function screenPage(s, holder) {
+  const again = (next) => holder.replaceChildren(...screenPage(next, holder));
+  const set = (key) => async (value) => { await post("/ecran/set", {[key]: value}); };
+  const c = s.settings;
+  const old = s.legacy || (s.linked && s.version !== s.available);
+  const parts = [];
+
+  const text = el("div", {className: "grow"});
+  const bar = el("progress", {max: 100, value: 0, hidden: true});
+  const button = el("button", {className: "main", textContent: "Mettre à jour l'écran"});
+  const show = (u) => {
+    bar.hidden = u.state !== "run";
+    bar.value = u.done || 0;
+    button.hidden = u.state === "run" || (u.state === "done" && s.legacy);
+    text.replaceChildren(el("strong", {textContent: u.state === "run" ? u.text : u.message || (s.legacy ? `Nouvel écran ${s.available} prêt à installer` : `Version ${s.available} disponible`)}),
+      ...(u.state === "idle" && s.legacy ? [el("small", {textContent: "Clique ici, puis maintiens la molette appuyée jusqu'à ce que l'envoi commence. Environ 2 minutes."})] : []));
+  };
+  const follow = async () => {
+    try {
+      const next = await get("/ecran");
+      show(next.update);
+      if (next.update.state === "run") {
+        setTimeout(follow, 700);
+      } else if (next.update.state === "done" && !s.legacy) {
+        toast(next.update.message);
+        setTimeout(async () => again(await get("/ecran")), 5000);
+      }
+    } catch (error) {
+      toast(error.message, true);
+      setTimeout(follow, 2000);
+    }
+  };
+  button.onclick = () => post("/ecran/update").then((next) => { show(next.update); follow(); }, (error) => toast(error.message, true));
+  if (old || s.update.state === "run") {
+    show(s.update);
+    text.append(bar);
+    parts.push(el("div", {className: "notice", style: "margin-top:24px"}, text, button));
+    if (s.update.state === "run") {
+      follow();
+    }
+  } else if (!s.linked) {
+    parts.push(el("div", {className: "notice bad", style: "margin-top:24px"}, el("div", {className: "grow", textContent: s.problem || "L'écran ne répond pas"}), el("button", {textContent: "Réessayer", onclick: load})));
+  }
+
+  if (s.linked) {
+    const canvas = el("canvas", {width: 128, height: 64, role: "img", ariaLabel: "Copie de l'écran", id: "mirror"});
+    const move = (value) => post("/ecran/move", {move: value}).catch((error) => toast(error.message, true));
+    const key = (label, title, value) => el("button", {className: "icon", textContent: label, title, ariaLabel: title, onclick: () => move(value)});
+    canvas.onwheel = (ev) => { ev.preventDefault(); move(ev.deltaY > 0 ? "r1" : "r-1"); };
+    canvas.onclick = () => move("c");
+    parts.push(...section("Écran en direct", el("div", {className: "row", style: "justify-content:center"}, canvas,
+      el("div", {className: "tools"}, key("◀", "Tourner à gauche", "r-1"), key("●", "Clic", "c"), key("▶", "Tourner à droite", "r1"), key("↩", "Retour (appui long)", "l")))));
+    watch(canvas, ++mirror);
+  }
+
+  if (!s.legacy) {
+    const list = el("div", {className: "panel"});
+    let pages = s.pages;
+    const store = async (next) => {
+      try {
+        pages = (await post("/ecran/pages", {order: next.map((p) => p.id), hidden: next.filter((p) => !p.visible).map((p) => p.id)})).pages;
+      } catch (error) {
+        toast(error.message, true);
+      }
+      draw();
+    };
+    const draw = () => list.replaceChildren(...pages.map((p, i) => {
+      const step = (n) => () => { const next = [...pages]; [next[i], next[i + n]] = [next[i + n], next[i]]; store(next); };
+      return el("div", {className: "row"}, el("div", {className: "grow"}, el("strong", {textContent: p.name}), i === 0 && p.visible ? el("small", {textContent: "Affichée au démarrage"}) : null),
+        el("div", {className: "tools"},
+          el("button", {className: "icon", textContent: "↑", ariaLabel: `Monter ${p.name}`, disabled: i === 0, onclick: step(-1)}),
+          el("button", {className: "icon", textContent: "↓", ariaLabel: `Descendre ${p.name}`, disabled: i === pages.length - 1, onclick: step(1)}),
+          el("input", {type: "checkbox", className: "switch", checked: p.visible, ariaLabel: `Afficher ${p.name}`, onchange: () => store(pages.map((o) => (o === p ? {...o, visible: !o.visible} : o)))})));
+    }));
+    draw();
+    parts.push(el("div", {className: "head"}, el("h2", {textContent: "Pages de l'écran"})), list);
+    for (const [name, error] of Object.entries(s.errors)) {
+      parts.push(el("p", {className: "notice bad", style: "margin-top:12px", textContent: `Page du module ${name} ignorée : ${error}`}));
+    }
+  }
+
+  const delays = (first) => [["0", first], ["15", "15 s"], ["30", "30 s"], ["60", "1 min"], ["120", "2 min"], ["300", "5 min"], ["900", "15 min"], ["1800", "30 min"], ["3600", "1 h"]];
+  const number = (key) => (value) => set(key)(Number(value));
+  parts.push(...(s.legacy ? [] : [
+    ...section("Affichage",
+      slider("Luminosité", "Aussi sur l'accueil de l'écran : appuyer et tourner", c.light, 1, 100, 1, "%", set("light")),
+      choice("Baisser la lumière après", "", String(c.dim), delays("Jamais"), number("dim")),
+      choice("Éteindre l'écran après", "Un geste le rallume. Moins il est allumé, moins il s'use", String(c.off), delays("Jamais"), number("off")),
+      toggle("Écran retourné", "Si le boîtier est monté à l'envers", c.rotate, set("rotate")),
+      toggle("Voyant lumineux", "La petite LED du RP2040", c.led, set("led"))),
+    ...section("Molette",
+      toggle("Sens inversé", "", c.reverse, set("reverse")),
+      choice("Sensibilité", "Change-la s'il faut deux crans pour avancer d'une ligne, ou si un cran en saute une", String(c.steps), [["4", "Normale"], ["2", "Double"]], number("steps")))]),
+  ...section("Batterie",
+    choice("Arrêt automatique", "Éteint proprement le Pi quand la batterie est presque vide, sauf en charge", String(c.low), [["0", "Jamais"], ["2", "À 2 %"], ["4", "À 4 %"], ["6", "À 6 %"], ["10", "À 10 %"], ["15", "À 15 %"], ...([0, 2, 4, 6, 10, 15].includes(c.low) ? [] : [[String(c.low), `À ${c.low} %`]])], number("low"))),
+  el("p", {className: "muted", style: "margin-top:16px", textContent: s.linked ? `Écran version ${s.version}${s.trial ? ", à l'essai" : ""}` : ""}));
+  return parts;
+}
+
+async function watch(canvas, turn) {
+  const pen = canvas.getContext("2d");
+  const picture = pen.createImageData(128, 64);
+  while (turn === mirror) {
+    if (canvas.isConnected && !document.hidden) {
+      try {
+        const bytes = Uint8Array.from(atob((await get("/ecran/image")).image), (ch) => ch.charCodeAt(0));
+        for (let y = 0; y < 64; y++) {
+          for (let x = 0; x < 128; x++) {
+            const on = bytes[(y >> 3) * 128 + x] >> (y & 7) & 1;
+            picture.data.set(on ? [205, 232, 255, 255] : [6, 8, 12, 255], (y * 128 + x) * 4);
+          }
+        }
+        pen.putImageData(picture, 0, 0);
+      } catch {
+        await new Promise((done) => setTimeout(done, 2000));
+      }
+    }
+    await new Promise((done) => setTimeout(done, 150));
+    if (!canvas.isConnected && current !== "ecran") {
+      return;
+    }
+  }
+}
+
 function tabs() {
-  const list = [["pi", "PiKVM", pi], ["kvm", "KVM", kvm]];
+  const list = [["pi", "PiKVM", pi], ["ecran", "Écran", screen], ["kvm", "KVM", kvm]];
   if (state.modules.webterm && state.system.services.webterm !== false) {
     list.push(["webterm", "Terminal", () => generic("webterm")]);
   }
