@@ -282,6 +282,30 @@ function fit() {
   document.body.style.transform = covered && seen.offsetTop > 1 ? `translateY(${seen.offsetTop}px)` : "";
 }
 
+// Batterie : valeur sur l'accueil, et alerte par-dessus n'importe quel module.
+const told = {low: false, full: false};
+let hide;
+async function battery() {
+  let b;
+  try {
+    b = (await (await fetch("/portable/api/batterie/bref", {cache: "no-store", signal: AbortSignal.timeout(8000)})).json()).result;
+  } catch {
+    return;
+  }
+  $("s-bat").textContent = b.percent === null ? "–" : `${b.percent} %${b.charging ? " ⚡" : ""}`;
+  const left = b.left ? `, reste environ ${b.left >= 60 ? `${Math.floor(b.left / 60)} h ${String(b.left % 60).padStart(2, "0")}` : `${b.left} min`}` : "";
+  for (const [kind, text] of [["low", `Batterie à ${b.percent} %${left}. Branche le chargeur.`], ["full", "Batterie chargée, tu peux débrancher."]]) {
+    if (b[kind] && !told[kind]) {
+      $("alert").textContent = text;
+      $("alert").className = kind === "full" ? "good" : "";
+      $("alert").hidden = false;
+      clearTimeout(hide);
+      hide = setTimeout(() => { $("alert").hidden = true; }, 12000);
+    }
+    told[kind] = b[kind];
+  }
+}
+
 function leave() {
   for (const frame of frames.values()) {
     try {
@@ -295,6 +319,7 @@ async function loop() {
   if (!document.hidden) {
     await refresh();
     await confirmWifi();
+    battery();
   }
   setTimeout(loop, current ? 30000 : 6000);
 }
@@ -321,6 +346,7 @@ function start() {
       navigator.keyboard?.unlock?.();
     }
   });
+  $("alert").onclick = () => { $("alert").hidden = true; };
   $("logout").onclick = async () => {
     const answer = await fetch("/api/auth/logout", {method: "POST"}).catch(() => null);
     if (answer && (answer.ok || answer.status === 401 || answer.status === 403)) {

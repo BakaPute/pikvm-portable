@@ -23,6 +23,7 @@ from pathlib import Path
 
 from commun import Refus, need, run
 from ecran_texte import encode
+from suivi import duration
 from voyant import EXAMPLE, MODES, Script, measure, rgb
 
 PORT = '/dev/ttyAMA0'
@@ -305,6 +306,8 @@ def address():
 class Ecran:
     def __init__(self, wifi, iso, store, save):
         self.wifi, self.iso, self.store, self.save_store = wifi, iso, store, save
+        self.suivi = None  # Suivi de la batterie, relié par api.py
+        self.eco = False   # Mode économie : l'écran s'éteint plus vite
         self.maj = None  # Mise à jour depuis GitHub, reliée par api.py
         self.link = Liaison(self.hello, self.on_event, self.on_raw)
         self.version = ''
@@ -372,6 +375,8 @@ class Ecran:
 
     def send_config(self):
         c = self.shown()
+        if self.eco:
+            c = {**c, 'dim': min(c['dim'] or 10, 10), 'off': min(c['off'] or 30, 30)}
         self.link.send('H', b'%d,%d,%d,%d,%d,%d,%d,%d,%d' % (
             c['light'], c['dim'], c['off'], c['reverse'], c['steps'], c['rotate'], c['led'], c['speed'], c['home']))
 
@@ -557,9 +562,9 @@ class Ecran:
             return None
         if self.battery['rate'] is not None:
             return self.battery['rate']
-        if len(self.history) < 8:
+        if len(self.history) < 6:
             return None
-        first, last = self.history[max(0, len(self.history) - 30)], self.history[-1]
+        first, last = self.history[max(0, len(self.history) - 15)], self.history[-1]
         return (last[1] - first[1]) / ((last[0] - first[0]) / 3600)
 
     def charging(self):
@@ -567,14 +572,12 @@ class Ecran:
         return rate is not None and rate > 1
 
     def autonomy(self):
-        rate = self.rate()
         if not self.battery:
             return 'Batterie non lue'
-        if rate is None or abs(rate) < 0.5:
+        left = self.suivi.left()
+        if left is None:
             return 'Autonomie : calcul...' if self.battery['percent'] < 97 else 'Batterie pleine'
-        hours = (100 - self.battery['percent']) / rate if rate > 0 else self.battery['percent'] / -rate
-        text = f'{int(hours)} h {int(hours * 60 % 60):02d}' if hours >= 1 else f'{int(hours * 60)} min'
-        return f'En charge, plein {text}' if rate > 0 else f'Reste environ {text}'
+        return ('En charge, plein ' if self.suivi.rate() > 0 else 'Reste environ ') + duration(left)
 
     # --- Arrêt ---
 
@@ -606,6 +609,7 @@ class Ecran:
         self.verify()
         with contextlib.suppress(Refus):
             self.iso.cle.leave()
+        self.suivi.last_words()
         for _ in range(12):
             reason = self.guard()
             if not reason or reason == 'usb':
@@ -668,6 +672,7 @@ class Ecran:
         reason = self.guard()
         need(reason in ('', 'usb'), reason)
         self.iso.cle.unplug()
+        self.suivi.last_words()
         self.link.send('P', b'1' + encode('Redémarrage du Pi'))
         time.sleep(0.4)
         need(run('systemctl', 'reboot').returncode == 0, 'Redémarrage refusé')

@@ -24,6 +24,7 @@ PiKVM Portable builds on [PiKVM](https://pikvm.org) for the Raspberry Pi Zero 2 
 | **Display and knob** | Everything works without the web page: Wi-Fi, ISO, KVM, battery, system. Connection QR codes |
 | **Wi-Fi** | Change network from the display or the web, access point when nothing is around |
 | **Power** | Push-button start, clean shutdown followed by a full cut-off, automatic low-battery shutdown |
+| **Battery** | Charge curve, measured battery life, estimated consumption by use, alerts, saving mode |
 | **Extensible** | A module adds its web page, settings and display page with a few files |
 
 <img src="docs/images/web-kvm.png" alt="The KVM page on a computer">
@@ -83,7 +84,8 @@ docs/          guides in French and English
 | Lending the storage to the PC, Wi-Fi access point | To confirm | ✅ |
 | `.uf2` file on a brand-new RP2040 | To confirm | ✅ |
 | `install.sh` on a fresh PiKVM card | To confirm | ✅ |
-| Charging while in use, measured battery life | To confirm | – |
+| Battery tracking, saving mode | To confirm | ✅ |
+| Charging while in use | To confirm | – |
 
 ## License
 

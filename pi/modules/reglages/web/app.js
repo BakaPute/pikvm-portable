@@ -266,6 +266,17 @@ function generic(id) {
   })), ...reloadRow(id, module.name, "Ce qui tourne dans ce module sera fermé.")];
 }
 
+// L'arrêt automatique est tenu par l'écran, mais sa place est ici.
+function battery() {
+  const holder = el("div", {className: "panel", style: "margin-top:12px"});
+  get("/ecran").then(({settings: {low}}) => {
+    const levels = [0, 2, 4, 6, 10, 15];
+    holder.append(choice("Arrêt automatique", "Éteint proprement le Pi quand la batterie est presque vide, sauf en charge", String(low),
+      [...levels, ...(levels.includes(low) ? [] : [low])].map((n) => [String(n), n ? `À ${n} %` : "Jamais"]), (value) => post("/ecran/set", {low: Number(value)})));
+  }, () => holder.remove());
+  return [...generic("batterie"), holder, el("div", {className: "tools", style: "margin-top:16px"}, el("button", {textContent: "Voir la batterie", onclick: () => shell().open("batterie")}))];
+}
+
 // ----- Écran du boîtier -----
 
 let mirror = 0;
@@ -421,8 +432,6 @@ function screenPage(s, holder) {
       link("reverse", toggle("Sens inversé", "", c.reverse, set("reverse"))),
       link("speed", choice("Accélération des réglages", "Plus tu tournes vite, plus la valeur avance : de 1, 5 ou 10", String(c.speed), [["0", "Aucune, toujours de 1"], ["1", "Calme, il faut tourner très vite"], ["2", "Normale"], ["3", "Rapide"]], number("speed"))),
       choice("Sensibilité", "Change-la s'il faut deux crans pour avancer d'une ligne, ou si un cran en saute une", String(c.steps), [["4", "Normale"], ["2", "Double"]], number("steps")))]),
-  ...section("Batterie",
-    link("low", choice("Arrêt automatique", "Éteint proprement le Pi quand la batterie est presque vide, sauf en charge", String(c.low), [["0", "Jamais"], ["2", "À 2 %"], ["4", "À 4 %"], ["6", "À 6 %"], ["10", "À 10 %"], ["15", "À 15 %"], ...([0, 2, 4, 6, 10, 15].includes(c.low) ? [] : [[String(c.low), `À ${c.low} %`]])], number("low")))),
   el("p", {className: "muted", style: "margin-top:16px", textContent: s.linked ? `Écran version ${s.version}${s.trial ? ", à l'essai" : ""}` : ""}));
   return parts;
 }
@@ -543,7 +552,7 @@ function tabs() {
   list.push(["wifi", "Wi-Fi", wifi]);
   for (const [id, module] of Object.entries(state.modules)) {
     if (!["webterm", "wifi", "kvm"].includes(id)) {
-      list.push([id, module.name, () => generic(id)]);
+      list.push([id, module.name, id === "batterie" ? battery : () => generic(id)]);
     }
   }
   return list;

@@ -24,7 +24,7 @@ When the display is dimmed or off, the first gesture only wakes it. In text entr
 | Wi-Fi | QR codes, networks, password entry, access point |
 | Images ISO | Attach, eject, move, rename, delete, recent images, virtual USB stick, lending the storage |
 | KVM | The knob drives the PC, send keys, keep-awake |
-| Batterie (battery) | Charge, voltage, estimated time left, automatic shutdown |
+| Batterie (battery) | Charge, voltage, battery life, saving mode, alert, automatic shutdown |
 | Système (system) | CPU, memory, temperature, restarts, update |
 | Écran (display) | Brightness, sleep, knob direction, LED, visible pages |
 
@@ -96,6 +96,18 @@ FAT32 is readable everywhere but limited to 4 GB per file. Choose exFAT for larg
 With no known network around, turn on **Point d'accès** (access point) from the display's Wi-Fi page. A QR code lets you join the Pi, and the web page is at `https://192.168.50.1/`. Stop the access point from the display, the web, or by restarting.
 
 To show the QR codes, Wi-Fi passwords are kept in clear text in a file readable only by root. Turn this off in **Réglages > Wi-Fi**.
+
+## The battery
+
+<img src="../images/web-batterie.png" alt="Battery tracking">
+
+- **Battery life of one charge** (Autonomie d'une charge): worked out from your real use, once 15% of the battery has been used. It gets more accurate over time.
+- **Consumption** (Consommation): estimated. The gauge measures charge and voltage, not current. Enter your battery's capacity in **Réglages > Batterie** (Settings > Battery) so the watts are right.
+- **By use** (Selon l'usage): compares idle, KVM open and saving mode.
+- **Alerts**: at 20% on the display and the web page, and when the battery is charged.
+- **Saving mode** (Mode économie): automatic at 15%, or chosen on the page or the display. It slows the CPU, limits video to 15 frames per second, puts Wi-Fi in power saving and turns the display off after 30 s. Everything returns to normal afterwards.
+
+The curve covers 7 days. If you change the battery, clear the history.
 
 ## The LED
 

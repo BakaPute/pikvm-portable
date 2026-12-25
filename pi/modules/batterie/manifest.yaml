@@ -1,0 +1,11 @@
+name: Batterie
+description: Autonomie mesurée, consommation, alertes et économie
+icon: modules/batterie/icone.svg
+path: modules/batterie
+place: 45
+enabled: true
+settings:
+  - {key: capacity, label: Capacité de la batterie, type: number, min: 300, max: 30000, default: 3000, unit: mAh, help: "Écrite sur la batterie. Sert seulement à estimer la consommation en watts"}
+  - {key: alert, label: Alerte batterie faible, type: number, min: 0, max: 50, default: 20, unit: "%", help: "Message sur l'écran et la page web. 0 = jamais"}
+  - {key: eco_at, label: Mode économie automatique à, type: number, min: 0, max: 50, default: 15, unit: "%", help: "Processeur ralenti, vidéo à 15 images par seconde, écran éteint après 30 s. 0 = jamais"}
+  - {key: done, label: Prévenir quand la batterie est chargée, type: switch, default: true}
