@@ -4,6 +4,7 @@ La partition des images est en exFAT : le Pi la monte pour PiKVM, ou la prête
 telle quelle au PC en mode clé USB. Jamais les deux à la fois.
 """
 import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -40,6 +41,7 @@ class Iso(Fichiers):
         self.disk = None       # Compteurs au passage en mode clé USB
         self.lent = False
         self.problem = ''
+        self.found = {}        # Partition des images, une fois trouvée
         self.recent = list(recent)  # Dernières images branchées
         self.remember = remember
 
@@ -57,6 +59,12 @@ class Iso(Fichiers):
 
     @staticmethod
     def entry():
+        info = FSTAB.stat()
+        return Iso.find_entry((info.st_ino, info.st_mtime_ns))
+
+    @staticmethod
+    @functools.lru_cache(1)
+    def find_entry(_mark):
         for line in FSTAB.read_text().splitlines():
             fields = line.split()
             if len(fields) == 6 and not line.lstrip().startswith('#') and 'X-kvmd.otgmsd' in fields[3]:
@@ -68,9 +76,11 @@ class Iso(Fichiers):
 
     def device(self):
         source = self.entry()[1][0]
-        path = source if source.startswith('/') else run('findfs', source).stdout.strip()
-        need(path.startswith('/dev/'), 'Partition des images introuvable')
-        return os.path.realpath(path)
+        if self.found.get('source') != source or not os.path.exists(self.found['path']):
+            path = source if source.startswith('/') else run('findfs', source).stdout.strip()
+            need(path.startswith('/dev/'), 'Partition des images introuvable')
+            self.found = {'source': source, 'path': os.path.realpath(path)}
+        return self.found['path']
 
     def mounted(self):
         """(source, type, options) si la vraie partition est montée."""
@@ -527,6 +537,7 @@ class Iso(Fichiers):
     def watch(self):
         cleaned = -1e9
         while True:
+            calm = False
             try:
                 lending = self.mode()[0] == 'disk'
                 if self.job['state'] != 'run':
@@ -545,10 +556,11 @@ class Iso(Fichiers):
                             self.clean()
                     if self.job['state'] != 'run':
                         self.lent = lending
+                calm = not lending and not self.last_write and self.job['state'] != 'run'
                 if lending:
                     self.counters()
             except Refus:
                 pass
             except Exception as error:  # pylint: disable=broad-except
                 print('ISO:', type(error).__name__, error, flush=True)
-            time.sleep(2)
+            time.sleep(6 if calm else 2)

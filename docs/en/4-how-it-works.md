@@ -101,6 +101,10 @@ The virtual USB stick is a fixed-size file (`.cle/cle.img`) in that storage, pre
 | `/etc/kvmd/override.d/0101-portable-cle.yaml` | Enables the second USB drive, written when the stick is created |
 | `/boot/config.txt`, `/boot/cmdline.txt` | Serial port and GPIO17. Originals: `*.avant-portable` |
 
+## Saving resources
+
+The service does nothing when nothing changes. It sleeps until the RP2040's next message, the next deadline or a gesture. While the display is off, its pages are no longer prepared. Settings stay in memory and are read again only if their file changes. The browser keeps the web pages and reloads them only after an update. The KVM page pauses the video after 30 minutes without activity.
+
 The card is read-only. The service switches to writable only while saving, which protects it from power loss.
 
 ## Development

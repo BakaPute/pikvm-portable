@@ -34,7 +34,7 @@ body.typing { display: flex !important; flex-direction: column; }
 #picture > * { position: absolute; left: var(--left, 0); top: var(--top, 0); width: var(--width, 100%); height: var(--height, 100%); max-width: none; display: block; pointer-events: none; }
 #stage.live { cursor: none; }
 #stage.arrow { cursor: crosshair; }
-#cursor { position: absolute; width: 0; height: 0; pointer-events: none; }
+#cursor { position: absolute; left: 0; top: 0; will-change: transform; width: 0; height: 0; pointer-events: none; }
 #cursor::after { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px #000a; }
 #stage.dark #screen { visibility: hidden; }
 #message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: #0b0d10d9; }

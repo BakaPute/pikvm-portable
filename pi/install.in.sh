@@ -122,6 +122,8 @@ main() {
 		sed '1,/^__ARCHIVE__$/d' "$SELF" | base64 -d | tar -xzf - -C "$tmp/new" --no-same-owner || die "archive illisible"
 		cp "$SELF" "$tmp/new/portable/portable-web.sh" || die "copie"
 		{ echo "$BEGIN"; cat "$tmp/new/portable/theme.css"; echo "$END"; } >> "$tmp/new.css" || die "thème"
+		find "$tmp/new" -exec touch {} + || die "dates"  # Le navigateur reconnaît ainsi les nouveaux fichiers
+		python3 -m compileall -q "$tmp/new/portable" >/dev/null 2>&1  # Démarrage plus rapide
 		chown -R root:root "$tmp/new" && chmod -R u=rwX,go=rX "$tmp/new" || die "droits"
 	fi
 	SAVE=$tmp

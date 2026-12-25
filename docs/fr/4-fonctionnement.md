@@ -101,6 +101,10 @@ La clé USB virtuelle est un fichier de taille fixe (`.cle/cle.img`) dans ce sto
 | `/etc/kvmd/override.d/0101-portable-cle.yaml` | Activation du second lecteur USB, écrite à la création de la clé |
 | `/boot/config.txt`, `/boot/cmdline.txt` | Port série et GPIO17. Originaux : `*.avant-portable` |
 
+## Économie de ressources
+
+Le service ne fait rien quand rien ne change. Il dort jusqu'au prochain message du RP2040, à la prochaine échéance ou à un geste. Quand l'écran est éteint, ses pages ne sont plus préparées. Les réglages restent en mémoire et ne sont relus que si leur fichier change. Le navigateur garde les pages web et ne les recharge qu'après une mise à jour. La page KVM met la vidéo en pause après 30 minutes sans activité.
+
 La carte est en lecture seule. Le service passe en écriture juste le temps d'enregistrer, ce qui la protège des coupures.
 
 ## Développer

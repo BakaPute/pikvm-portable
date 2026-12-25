@@ -29,13 +29,15 @@ const icon = (name) => {
 };
 const touch = matchMedia("(pointer: coarse)");
 
-const values = {keymap: "fr", touch: "pad", speed: "1.3", scroll: "1", invert: false, buttons: true, video: "auto", format: "auto", dot: true, awake: true, atx: false};
+const values = {keymap: "fr", touch: "pad", speed: "1.3", scroll: "1", invert: false, buttons: true, video: "auto", format: "auto", idle: "30", dot: true, awake: true, atx: false};
 let schema = [];
 let macros = [];
 let panel = "";
 let fps = 0;
 let hammer = null;
 let heldCode = null;
+let resting = false; // Vidéo en pause, faute d'activité
+let touched = Date.now();
 
 const link = new Link();
 const keys = new Keys(link, values);
@@ -54,7 +56,10 @@ function status() {
   let kind = "good";
   let text;
   let message = null;
-  if (!link.open) {
+  if (resting) {
+    [kind, text] = ["", "En pause"];
+    message = ["Vidéo en pause", `Rien n'a bougé depuis ${values.idle} minutes : le Pi économise sa batterie. Bouge la souris ou touche l'écran pour reprendre.`];
+  } else if (!link.open) {
     [kind, text] = ["bad", "Connexion…"];
     message = link.fails > 1 ? ["Le Pi ne répond pas", "Nouvel essai en cours. Vérifie qu'il est allumé et que cet appareil est sur le même réseau."] : ["Connexion…", ""];
   } else if (!src) {
@@ -135,6 +140,7 @@ function layout() {
   view.top = tall && touch.matches;
   $("mouse").hidden = !(touch.matches && tall && values.buttons) || !$("keys").hidden;
   $("hint").hidden = !view.top || values.touch !== "pad" || Boolean(sessionStorage.getItem("kvm.hint"));
+  view.measure();
   view.layout();
 }
 
@@ -767,7 +773,7 @@ async function awake() {
 
 // Page masquée : on relâche tout et on coupe la vidéo, le Pi se repose.
 function visible() {
-  if (document.hidden) {
+  if (document.hidden || resting) {
     stopHammer();
     keys.releaseAll();
     pointer.releaseAll();
@@ -778,6 +784,24 @@ function visible() {
     video.start(values.video);
   }
   awake();
+}
+
+// Une page oubliée ouverte ferait tourner la vidéo pour rien.
+function rest() {
+  const limit = Number(values.idle) * 60000;
+  const idle = Boolean(limit) && !document.hidden && !hammer && Date.now() - touched > limit;
+  if (idle !== resting) {
+    resting = idle;
+    visible();
+    status();
+  }
+}
+
+function alive() {
+  touched = Date.now();
+  if (resting) {
+    rest();
+  }
 }
 
 const typing = (ev) => ev.target !== $("soft") && ev.target.closest?.("input, textarea, select, dialog");
@@ -803,7 +827,10 @@ function listen() {
     }
   });
   addEventListener("blur", () => { keys.releaseAll(); pointer.releaseAll(); });
-  document.addEventListener("visibilitychange", visible);
+  for (const name of ["pointerdown", "pointermove", "keydown", "wheel"]) {
+    addEventListener(name, alive, {capture: true, passive: true});
+  }
+  document.addEventListener("visibilitychange", () => { touched = Date.now(); resting = false; visible(); });
   addEventListener("pagehide", () => { keys.releaseAll(); link.stop(); video.stop(); });
   addEventListener("pageshow", (ev) => ev.persisted && visible());
   softKeyboard($("soft"), keys);
@@ -869,13 +896,15 @@ function listen() {
     }
   });
   video.addEventListener("size", () => { zone.reset(); crop(); });
-  setInterval(inspect, 700);
+  const look = () => { inspect(); setTimeout(look, zone.settled ? 3000 : 700); };
+  look();
   video.addEventListener("fallback", () => toast("H.264 ne passe pas ici, passage en MJPEG"));
   let before = 0;
   setInterval(() => {
     fps = video.frames - before;
     before = video.frames;
     if (!document.hidden) {
+      rest();
       status();
     }
   }, 1000);

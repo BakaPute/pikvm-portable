@@ -2,6 +2,7 @@
 Description=PiKVM Portable - ecran, reglages et Wi-Fi
 
 [Service]
+Environment=MALLOC_ARENA_MAX=1
 ExecStart=/usr/bin/python3 -I -B -u /usr/share/kvmd/extras/portable/api.py
 RuntimeDirectory=portable
 RuntimeDirectoryMode=0755
