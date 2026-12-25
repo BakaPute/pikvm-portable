@@ -107,7 +107,7 @@ def quietly(method, path):
 
 
 def pages(ui):
-    wifi, iso = ui.wifi, ui.iso
+    wifi, iso, cle = ui.wifi, ui.iso, ui.iso.cle
 
     def here():
         return wifi.HOTSPOT_IP if wifi.hotspot else address()
@@ -240,12 +240,12 @@ def pages(ui):
         mode, image = attached()
         if mode == 'disk':
             count = iso.counters()
-            return 'i', 'Clé USB', 'Le PC gère les images', f"Lu     {size(count['read'])}", f"Écrit  {size(count['written'])}"
+            return 'i', 'Stockage prêté', 'Le PC gère les images', f"Lu     {size(count['read'])}", f"Écrit  {size(count['written'])}"
         need(iso.mounted(), 'Stockage indisponible')
         files = [f for f in iso.listing() if not f['dir'] and f['path'].lower().endswith(IMAGES)]
         stat = os.statvfs(iso.base())
         return ('i', os.path.basename(image) or 'Rien de branché', 'Branchée au PC' if image else 'Clic : choisir',
-                f"{len(files)} image{'s' if len(files) > 1 else ''}", f'{size(stat.f_bavail * stat.f_frsize)} libres')
+                'Clé USB branchée' if cle.on else f"{len(files)} image{'s' if len(files) > 1 else ''}", f'{size(stat.f_bavail * stat.f_frsize)} libres')
 
     def launch(path, cdrom):
         before = iso.lun_flag('cdrom')
@@ -300,7 +300,7 @@ def pages(ui):
                        action('Supprimer', remove, f'Supprimer {name} ? C\'est définitif.')]
 
     def folder_menu(folder):
-        need(iso.mode()[0] != 'disk', 'Le PC utilise la clé USB')
+        need(iso.mode()[0] != 'disk', 'Le PC utilise le stockage')
         everything = iso.listing()
         inside = sorted((f for f in everything if os.path.dirname(f['path']) == folder), key=lambda f: (not f['dir'], os.path.basename(f['path']).casefold()))
         rows = []
@@ -320,6 +320,35 @@ def pages(ui):
             rows.append(lien('Gérer ce dossier', lambda: file_menu(folder), title=os.path.basename(folder), key='gerer'))
         return rows
 
+    def recent_menu():
+        known = {f['path'] for f in iso.listing()}
+        return [lien(os.path.basename(p), lambda p=p: file_menu(p), title=os.path.basename(p), key=p) for p in iso.recent if p in known] or [info('Aucune pour le moment')]
+
+    def key_create(amount):
+        cle.create({'size': amount})
+        message = ui.wait_iso(cle)
+        ui.back()
+        return message
+
+    def key_switch(on):
+        if on:
+            cle.plug()
+        else:
+            cle.unplug()
+        return 'Clé branchée au PC' if on else 'Clé débranchée'
+
+    def key_menu():
+        weight = cle.weight()
+        if not weight:
+            need(iso.mounted(), 'Stockage indisponible')
+            stat = os.statvfs(iso.base())
+            room = stat.f_bavail * stat.f_frsize - iso.MARGIN
+            return [info('Choisis la taille')] + [action(name, lambda v=v: key_create(v), f'Créer une clé de {name} ? Le KVM peut se couper quelques secondes.')
+                                                  for name, v in (('512 Mo', 1 << 29), ('1 Go', 1 << 30), ('2 Go', 1 << 31), ('4 Go', 1 << 32), ('8 Go', 1 << 33)) if v < room]
+        view = cle.view()
+        count = sum(not f['dir'] for f in view.get('files', []))
+        return [bascule('Branchée au PC', cle.on, key_switch), info('Fichiers', count), info('Libre', size(view.get('free', 0))), info('Taille', size(weight))]
+
     def iso_menu():
         mode, image = attached()
         rows = []
@@ -327,11 +356,13 @@ def pages(ui):
             rows.append(action('Éjecter', eject, value=os.path.basename(image)[:9], key='ejecter'))
         if mode != 'disk':
             rows.append(lien('Choisir une image', lambda: folder_menu(''), title='Images', key='images'))
+            rows.append(lien('Récentes', recent_menu, key='recentes'))
+            rows.append(lien('Clé USB', key_menu, 'branchée' if cle.on else '', key='cle'))
         ready = iso.mounted() and iso.mounted()[1] in ('exfat', 'fuseblk')
         if ready or mode == 'disk':
-            rows.append(bascule('Mode clé USB', mode == 'disk', usb_mode))
+            rows.append(bascule('Prêter au PC', mode == 'disk', usb_mode))
         else:
-            rows.append(info('Clé USB : à préparer'))
+            rows.append(info('Prêt : à préparer'))
             rows.append(info('depuis la page web'))
         return rows + [action("Reconnecter l'USB", lambda: (iso.replug(), 'Prise reconnectée')[1])]
 

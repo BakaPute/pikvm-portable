@@ -7,7 +7,7 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: flex; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text);
+  position: fixed; inset: 0 0 auto; display: flex; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 #rail {
@@ -65,3 +65,4 @@ dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: t
 html, body { overscroll-behavior: none; }
 /* KVM sur téléphone : toute la place pour l'image, sa barre ramène au menu. */
 @media (max-width: 760px) and (orientation: portrait), (max-height: 500px) { .deep #rail { display: none; } }
+.focus #rail { display: none; }

@@ -75,13 +75,17 @@ S'y ajoutent les commandes d'origine en texte : `ARM32`, `CANCEL32`, `BEGIN32`, 
 | Fichier | Rôle |
 |---|---|
 | `api.py` | Réglages, Wi-Fi, point d'accès, raccourcis KVM |
-| `iso.py`, `exfat.py` | Images, envois avec reprise, mode clé USB |
+| `fichiers.py` | Listes, rangement et envois avec reprise, communs aux images et à la clé |
+| `iso.py`, `exfat.py` | Images, téléchargement par lien, prêt du stockage |
+| `cle.py` | Clé USB virtuelle |
 | `ecran.py`, `ecran_pages.py` | Liaison avec le RP2040, arrêt, pages de l'écran |
 | `voyant.py` | Couleurs du voyant, script de l'utilisateur isolé sans droits |
-| `modules/` | Pages web KVM, ISO, Wi-Fi, Réglages |
+| `modules/` | Pages web KVM, ISO, Clé USB, Wi-Fi, Réglages |
 | `web/` | Menu, accueil, composants communs |
 
 Le stockage appartient soit au Pi, soit au PC, jamais aux deux à la fois : partager un disque monté des deux côtés l'abîmerait.
+
+La clé USB virtuelle est un fichier de taille fixe (`.cle/cle.img`) dans ce stockage, présenté par le second lecteur USB de PiKVM (`otg.devices.drives`). Débranchée, le Pi la monte juste le temps d'une opération. Branchée, le PC seul y écrit : le Pi la relit en lecture seule, avec un montage neuf, une fois que le PC n'écrit plus depuis deux secondes.
 
 ## Où sont les données
 
@@ -89,7 +93,8 @@ Le stockage appartient soit au Pi, soit au PC, jamais aux deux à la fois : part
 |---|---|
 | `/etc/kvmd/portable.json` | Réglages, raccourcis, mots de passe Wi-Fi pour les QR (root seulement) |
 | `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` | Réseaux Wi-Fi |
-| `/var/lib/kvmd/msd` | Images ISO |
+| `/var/lib/kvmd/msd` | Images ISO et clé USB virtuelle |
+| `/etc/kvmd/override.d/0101-portable-cle.yaml` | Activation du second lecteur USB, écrite à la création de la clé |
 | `/boot/config.txt`, `/boot/cmdline.txt` | Port série et GPIO17. Originaux : `*.avant-portable` |
 
 La carte est en lecture seule. Le service passe en écriture juste le temps d'enregistrer, ce qui la protège des coupures.

@@ -63,7 +63,7 @@ The Pi restarts by itself at the end. The display then shows the time, address a
 1. Open `https://PI-ADDRESS/` (default login: `admin` / `admin`). The certificate is created by the Pi, so the browser shows a warning.
 2. **Change the passwords**: the web one in **Réglages > PiKVM** (Settings), and root's with `rw`, `passwd`, then `ro` over SSH.
 3. Check the shutdown: hold the knob for 3 s and release. Everything must switch off.
-4. Optional: in **ISO**, the **Préparer** (prepare) button enables USB drive mode. **It erases the images already stored.**
+4. Optional: in **ISO**, the **Préparer** (prepare) button makes it possible to lend the whole storage to the PC. **It erases the images and the virtual USB stick already stored.**
 
 To try the KVM, connect the PC over HDMI and USB, then open the **KVM** page.
 

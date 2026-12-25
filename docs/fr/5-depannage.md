@@ -24,6 +24,9 @@
 | Clavier ou souris bloqués | **Options > Réparer** |
 | Le curseur ne bouge pas dans le BIOS | **Options > Type de souris > Relative**, si proposé |
 | Mauvaises lettres dans un texte collé | **Clavier de la machine contrôlée** : Anglais (US) pour un BIOS |
+| Souris décalée sur les bords | **Options > Format de l'écran du PC** |
+| La clé USB virtuelle n'apparaît pas sur le PC | Attendre quelques secondes, puis la débrancher et la rebrancher. Sinon, **Options > Réparer** |
+| Le PC propose de réparer la clé USB virtuelle | Elle a été débranchée sans éjection. Accepter, puis l'éjecter depuis le PC les fois suivantes |
 | Image saccadée | **Options > Économe**, ou se rapprocher du Wi-Fi |
 
 ## Accéder au Pi

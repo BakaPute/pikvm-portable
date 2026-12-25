@@ -17,7 +17,8 @@ PiKVM Portable part de [PiKVM](https://pikvm.org) sur Raspberry Pi Zero 2 W et y
 | | |
 |---|---|
 | **KVM** | Image en H.264, clavier, souris, gestes tactiles, zoom, raccourcis, entrée dans le BIOS, texte collé |
-| **Images ISO** | Envoi depuis le navigateur avec reprise, dossiers, démarrage d'un PC dessus, mode clé USB |
+| **Images ISO** | Envoi depuis le navigateur avec reprise, dossiers, démarrage d'un PC dessus, prêt du stockage par câble |
+| **Clé USB virtuelle** | Des fichiers échangés dans les deux sens avec le PC contrôlé, pendant que le KVM et une image ISO fonctionnent |
 | **Écran et molette** | Tout se pilote sans page web : Wi-Fi, ISO, KVM, batterie, système. QR codes de connexion |
 | **Wi-Fi** | Changement de réseau depuis l'écran ou le web, point d'accès quand il n'y a rien autour |
 | **Alimentation** | Allumage au bouton, arrêt propre puis coupure totale, arrêt automatique batterie faible |
@@ -75,7 +76,8 @@ docs/          guides en français et en anglais
 | Écran, molette, réglages, mise à jour du RP2040 | ✅ | ✅ |
 | Interface web, KVM avec un vrai PC | ✅ | ✅ |
 | Envoi et branchement d'images ISO | Partiel | ✅ |
-| Mode clé USB, point d'accès Wi-Fi | À confirmer | ✅ |
+| Clé USB virtuelle | À confirmer | ✅ |
+| Prêt du stockage au PC, point d'accès Wi-Fi | À confirmer | ✅ |
 | Fichier `.uf2` sur un RP2040 neuf | À confirmer | ✅ |
 | `install.sh` sur une carte PiKVM neuve | À confirmer | ✅ |
 | Charge pendant l'utilisation, autonomie mesurée | À confirmer | – |

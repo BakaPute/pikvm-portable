@@ -5,45 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ISO</title>
 <link rel="stylesheet" href="/portable/ui.css">
-<style>
-main { max-width: 980px; }
-#usb .row strong { font-size: 18px; }
-.lamp { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #465160; }
-.lamp.on { background: var(--good); }
-.lamp.busy { background: var(--warn); }
-#space { display: flex; align-items: center; gap: 14px; margin: 16px 0 0; }
-#space progress { flex: 1; }
-#bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 32px 0 12px; }
-#bar input { flex: 1 1 160px; min-width: 0; }
-#path { display: flex; align-items: center; flex-wrap: wrap; min-height: 40px; }
-#path button { min-height: 36px; padding: 0 8px; background: none; color: var(--accent); }
-#path button:last-child { color: var(--text); font-weight: 600; }
-#path button.drop, .row.drop { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
-#files .row { padding: 8px 12px 8px 16px; min-height: 58px; flex-wrap: nowrap; }
-#files .row > .grow { flex: 1 1 0; }
-#files .row > .grow.link { cursor: pointer; }
-#files .row.on { background: #2c3644; }
-#files input[type=checkbox] { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
-.glyph { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--muted); stroke-width: 1.75; stroke-linejoin: round; }
-.glyph.dir { stroke: var(--accent); }
-.more { position: relative; }
-.menu { position: absolute; right: 0; top: 44px; z-index: 5; display: grid; min-width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--rail); box-shadow: 0 10px 30px #0009; }
-.menu.up { top: auto; bottom: 44px; }
-.menu button { background: none; text-align: left; }
-.menu button:hover { background: var(--raised); }
-#many { position: sticky; bottom: 12px; z-index: 4; margin-top: 12px; border: 1px solid var(--line); background: var(--rail); }
-.work { display: grid; gap: 8px; padding: 14px 18px; }
-.work + .work { border-top: 1px solid var(--line); }
-.work > div { display: flex; align-items: center; gap: 10px; }
-.work .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#queue, #job { margin-top: 16px; }
-code { overflow-wrap: anywhere; user-select: all; }
-#veil { position: fixed; inset: 12px; z-index: 9; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 18px; background: #14171ce6; font-size: 20px; pointer-events: none; }
-.tree { display: grid; max-height: 50vh; overflow-y: auto; margin-top: 14px; }
-.tree button { background: none; text-align: left; }
-.tree button:hover { background: var(--line); }
-@media (max-width: 560px) { #files .row { gap: 10px; } .wide { display: none; } }
-</style>
+<link rel="stylesheet" href="/portable/fichiers.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>

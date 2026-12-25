@@ -25,6 +25,7 @@ from urllib.parse import parse_qsl, quote
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cle import Cle  # noqa: E402
 from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # noqa: E402
 from ecran import Ecran  # noqa: E402
 from iso import Iso  # noqa: E402
@@ -785,13 +786,15 @@ EmitRouter=no
 
 
 WIFI = Wifi()
-ISO = Iso(lambda: modules().get('iso', {}).get('values', {}))
+ISO = Iso(lambda: modules().get('iso', {}).get('values', {}), lambda names: save_store('iso_recent', names), store().get('iso_recent') or [])
+CLE = ISO.cle = Cle(lambda: modules().get('cle', {}).get('values', {}), ISO)
+STORAGE = {'/iso': ISO, '/cle': CLE}
 ECRAN = Ecran(WIFI, ISO, store, save_store)
 GET = {'/kvm/macros': macros, '/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
-       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen}
+       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/cle': CLE.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen}
 POST = {'/kvm/macros': set_macros, '/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
         '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
-        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **ISO.routes(),
+        '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **{prefix + path: work for prefix, files in STORAGE.items() for path, work in files.routes().items()},
         '/wifi/hotspot': lambda d: WIFI.hotspot_on() if d.get('on') else WIFI.hotspot_off(),
         '/ecran/set': ECRAN.set, '/ecran/pages': ECRAN.set_pages, '/ecran/update': ECRAN.update, '/ecran/move': ECRAN.inject,
         '/ecran/live': ECRAN.live, '/ecran/watch': ECRAN.watch, '/ecran/script': ECRAN.set_script}
@@ -829,31 +832,33 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # pylint: disable=invalid-name
         path, _, query = self.path.partition('?')
         call = GET.get(path)
-        if path == '/iso/file':
-            self.send_file(dict(parse_qsl(query)))
+        prefix, _, name = path.rpartition('/')
+        if name == 'file' and prefix in STORAGE:
+            self.send_file(prefix, dict(parse_qsl(query)))
         elif call:
             self.handle_call(call)
         else:
             self.answer(404, {'ok': False, 'error': 'Inconnu'})
 
-    def send_file(self, query):
+    def send_file(self, prefix, query):
         """nginx envoie lui-même le fichier, reprise comprise."""
         try:
-            path, name = ISO.download(query.get('path', ''))
+            path, name = STORAGE[prefix].download(query.get('path', ''))
         except Refus as error:
             self.answer(409, {'ok': False, 'error': str(error)})
             return
         self.send_response(200)
         self.send_header('Content-Type', 'application/octet-stream')
         self.send_header('Content-Disposition', f"attachment; filename*=UTF-8''{quote(name, safe='')}")
-        self.send_header('X-Accel-Redirect', '/portable/files/' + quote(path))
+        self.send_header('X-Accel-Redirect', f'/portable/files{prefix}/' + quote(path))
         self.send_header('Content-Length', '0')
         self.end_headers()
 
     def do_POST(self):  # pylint: disable=invalid-name
         path, _, query = self.path.partition('?')
-        if path == '/iso/chunk' and self.headers.get('X-Portable') == '1':
-            self.handle_call(lambda: ISO.chunk(dict(parse_qsl(query)), self.rfile, int(self.headers.get('Content-Length', 0))))
+        prefix, _, name = path.rpartition('/')
+        if name == 'chunk' and prefix in STORAGE and self.headers.get('X-Portable') == '1':
+            self.handle_call(lambda: STORAGE[prefix].chunk(dict(parse_qsl(query)), self.rfile, int(self.headers.get('Content-Length', 0))))
             return
         call = POST.get(self.path)
         size = self.headers.get('Content-Length', '')
@@ -888,6 +893,7 @@ def main():
             set_power_save(saved)
     threading.Thread(target=WIFI.prepare, daemon=True).start()
     threading.Thread(target=ISO.watch, daemon=True).start()
+    threading.Thread(target=CLE.watch, daemon=True).start()
     ECRAN.load()
     ECRAN.menus_reset()
     ECRAN.start()

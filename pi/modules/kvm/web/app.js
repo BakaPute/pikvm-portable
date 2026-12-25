@@ -1,10 +1,12 @@
 // Page KVM : assemble la vidéo, le clavier, la souris et les panneaux.
-import {$, el, get, post, kvmd, toast, ask, shell} from "/portable/ui.js";
+import {$, el, get, post, kvmd, toast, ask, shell, cle} from "/portable/ui.js";
+import * as envoi from "/portable/envoi.js";
 import {Link, pause} from "./link.js";
 import {Keys, MODS, softKeyboard, wake} from "./keys.js";
 import {Video} from "./video.js";
 import {View} from "./view.js";
 import {Pointer} from "./pointer.js";
+import {Zone, centered} from "./zone.js";
 
 const ICONS = {
   back: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -12,6 +14,8 @@ const ICONS = {
   bolt: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
   disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+  key: '<path d="M8 3h8v6H8zM10.5 5.5v1M13.5 5.5v1M6 9h12v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"/>',
+  dir: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   shot: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
@@ -25,7 +29,7 @@ const icon = (name) => {
 };
 const touch = matchMedia("(pointer: coarse)");
 
-const values = {keymap: "fr", touch: "pad", speed: "1.3", scroll: "1", invert: false, buttons: true, video: "auto", dot: true, awake: true, atx: false};
+const values = {keymap: "fr", touch: "pad", speed: "1.3", scroll: "1", invert: false, buttons: true, video: "auto", format: "auto", dot: true, awake: true, atx: false};
 let schema = [];
 let macros = [];
 let panel = "";
@@ -38,6 +42,7 @@ const keys = new Keys(link, values);
 const view = new View($("stage"), $("screen"), $("cursor"));
 const video = new Video($("canvas"), $("image"));
 const pointer = new Pointer(link, view, values);
+const zone = new Zone();
 
 // ===== État =====
 
@@ -89,22 +94,48 @@ function cursor() {
 
 const fail = (error) => toast(error.message, true);
 
+// ===== Partie utile de l'image =====
+
+function crop() {
+  const {width, height} = video;
+  if (!width) {
+    return;
+  }
+  const [a, b] = String(values.format).split(":").map(Number);
+  // 21:9 : les vrais écrans vont de 2,33 à 2,4 ; la mesure tranche si elle le peut.
+  const forced = b ? centered(width, height, a === 21 ? 43 / 18 : a / b) : null;
+  view.size(width, height, values.format === "auto" ? zone.found : forced);
+}
+
+function inspect() {
+  if (values.format !== "auto" || document.hidden || !video.width || !source()?.online) {
+    return;
+  }
+  try {
+    if (zone.look(video.mode === "mjpeg" ? $("image") : $("canvas"), video.width, video.height)) {
+      crop();
+    }
+  } catch { /* image pas encore prête */ }
+}
+
 // ===== Disposition =====
 
+const tallest = new Map();
+
 function layout() {
+  // Peu de hauteur et clavier du téléphone ouvert : on ne garde que l'essentiel.
+  // Il est ouvert si la page est nettement moins haute que d'habitude à cette largeur.
+  const page = window.parent;
+  tallest.set(page.innerWidth, Math.max(tallest.get(page.innerWidth) || 0, page.innerHeight));
+  const squeezed = innerHeight < tallest.get(page.innerWidth) * 0.75;
+  const typing = touch.matches && !$("keys").hidden && document.activeElement === $("soft") && squeezed && innerHeight < 480 && innerWidth > innerHeight;
+  document.body.classList.toggle("typing", typing);
+  shell().focusMode?.(typing);
   const tall = innerWidth <= 760 && innerHeight > innerWidth;
   view.top = tall && touch.matches;
   $("mouse").hidden = !(touch.matches && tall && values.buttons) || !$("keys").hidden;
   $("hint").hidden = !view.top || values.touch !== "pad" || Boolean(sessionStorage.getItem("kvm.hint"));
   view.layout();
-}
-
-// Certains navigateurs posent leur clavier par-dessus la page au lieu de la réduire.
-function keyboardGap() {
-  const top = window.parent;
-  const seen = top.visualViewport;
-  const gap = seen && seen.scale === 1 ? top.innerHeight - seen.height - seen.offsetTop : 0;
-  document.body.style.setProperty("--keyboard", gap > 80 ? `${gap}px` : "0px");
 }
 
 function zoomLabel() {
@@ -151,7 +182,7 @@ function keyButton(label, code, name = "") {
 const buzz = () => navigator.vibrate?.(8);
 
 function drawKeys() {
-  const soft = el("button", {type: "button", ariaLabel: "Clavier du téléphone", onmousedown: (ev) => ev.preventDefault(), onclick: () => ($("soft") === document.activeElement ? $("soft").blur() : $("soft").focus())}, icon("keyboard"));
+  const soft = el("button", {type: "button", className: "grab", ariaLabel: "Clavier du téléphone", onmousedown: (ev) => ev.preventDefault(), onclick: () => ($("soft") === document.activeElement ? $("soft").blur() : $("soft").focus())}, icon("keyboard"));
   const row = (...list) => el("div", {}, ...list);
   const list = [
     row(touch.matches ? soft : null, ...Object.entries(MODS).filter(([c]) => c !== "AltRight").map(([c, n]) => keyButton(n, c)), keyButton("Échap", "Escape"), keyButton("Tab", "Tab")),
@@ -186,7 +217,7 @@ function toggleKeys() {
 
 // ===== Outils et panneaux =====
 
-const TOOLS = [["keyboard", "Touches", "board"], ["bolt", "Raccourcis", "keys"], ["text", "Texte", "text"], ["disc", "ISO", "iso"], ["gear", "Options", "options"]];
+const TOOLS = [["keyboard", "Touches", "board"], ["bolt", "Raccourcis", "keys"], ["text", "Texte", "text"], ["disc", "ISO", "iso"], ["key", "Clé USB", "key"], ["gear", "Options", "options"]];
 
 function drawTools() {
   $("tools").replaceChildren(...TOOLS.map(([glyph, name, id]) => el("button", {
@@ -199,7 +230,7 @@ function open(id) {
   panel = id;
   keys.releaseAll();
   $("soft").blur();
-  const page = {keys: shortcuts, text, iso, options}[id];
+  const page = {keys: shortcuts, text, iso, key: usbKey, options}[id];
   $("sheet").replaceChildren(el("header", {}, el("h2", {textContent: TOOLS.find((t) => t[2] === id)[1]}),
     el("button", {className: "icon", type: "button", ariaLabel: "Fermer", textContent: "×", onclick: close})), ...[page()].flat());
   $("sheet").hidden = false;
@@ -420,12 +451,11 @@ function pickZone(ocr) {
     if (r.width < 8 || r.height < 8) {
       return;
     }
-    const clamp = (v, max) => Math.round(Math.max(0, Math.min(1, v)) * max);
-    const [x1, y1] = view.at(r.left, r.top);
-    const [x2, y2] = view.at(r.left + r.width, r.top + r.height);
+    const [x1, y1] = view.pixel(...view.at(r.left, r.top));
+    const [x2, y2] = view.pixel(...view.at(r.left + r.width, r.top + r.height));
     toast("Lecture du texte…");
     const langs = ocr.langs?.default?.join(",") || "";
-    const query = new URLSearchParams({ocr: 1, ocr_langs: langs, ocr_left: clamp(x1, video.width), ocr_top: clamp(y1, video.height), ocr_right: clamp(x2, video.width), ocr_bottom: clamp(y2, video.height)});
+    const query = new URLSearchParams({ocr: 1, ocr_langs: langs, ocr_left: x1, ocr_top: y1, ocr_right: x2, ocr_bottom: y2});
     const answer = await fetch(`/api/streamer/snapshot?${query}`).catch(() => null);
     const found = answer?.ok ? (await answer.text()).trim() : null;
     if (found === null) {
@@ -452,15 +482,66 @@ function pickZone(ocr) {
 // --- ISO ---
 
 const base = (path) => path.slice(path.lastIndexOf("/") + 1);
-const weight = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} Go` : `${Math.max(1, Math.round(n / 1e6))} Mo`);
+const parent = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+const weight = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} Go` : n >= 1e6 ? `${Math.round(n / 1e6)} Mo` : n >= 1000 ? `${Math.round(n / 1000)} Ko` : `${n} o`);
+const byName = (a, b) => base(a.path).localeCompare(base(b.path), "fr", {numeric: true});
+const places = {iso: "", key: ""}; // Dossier ouvert dans chaque panneau
+
+// Liste rangée par dossiers, avec une recherche partout dès qu'elle est longue.
+function browser(id, all, {row, empty, first = []}) {
+  const files = all.filter((f) => !f.dir);
+  const folders = new Set(all.filter((f) => f.dir).map((f) => f.path));
+  while (places[id] && !folders.has(places[id])) {
+    places[id] = parent(places[id]);
+  }
+  const box = el("div");
+  let word = "";
+  const count = (dir) => files.filter((f) => f.path.startsWith(`${dir}/`)).length;
+  const go = (dir) => { places[id] = dir; draw(); };
+  const draw = () => {
+    const dir = places[id];
+    const shown = word ? files.filter((f) => f.path.toLocaleLowerCase("fr").includes(word)).sort(byName) : files.filter((f) => parent(f.path) === dir).sort(byName);
+    const inside = word ? [] : [...folders].filter((f) => parent(f) === dir).map((path) => ({path})).sort(byName);
+    const list = el("div", {className: "panel files"},
+      ...inside.map(({path}) => el("button", {type: "button", className: "dir", onclick: () => go(path)}, icon("dir"), base(path), el("small", {textContent: count(path)}))),
+      ...shown.map((f) => row(f, word ? parent(f.path) : "")));
+    if (!list.children.length) {
+      list.append(el("p", {className: "muted", textContent: word ? "Aucun résultat" : dir ? "Dossier vide" : empty}));
+    }
+    box.replaceChildren(...[
+      !word && !dir && first.length ? el("div", {}, title("Récentes"), el("div", {className: "panel files"}, ...first.map((f) => row(f, parent(f.path)))), title("Toutes")) : null,
+      !word && dir ? el("div", {className: "trail"}, el("button", {type: "button", ariaLabel: "Dossier précédent", onclick: () => go(parent(dir))}, icon("left")), el("strong", {textContent: dir.replaceAll("/", " / ")})) : null,
+      list].filter(Boolean));
+  };
+  draw();
+  return [files.length > 8 ? el("input", {type: "search", placeholder: "Rechercher", ariaLabel: "Rechercher", style: "width:100%;margin-bottom:10px", oninput: (ev) => { word = ev.target.value.trim().toLocaleLowerCase("fr"); draw(); }}) : null, box].filter(Boolean);
+}
+
+const note = (f, where) => el("small", {textContent: [weight(f.size), where].filter(Boolean).join(" · ")});
+
+// Lance une action depuis un bouton, puis redessine le panneau.
+const worker = (path, draw) => async (ev, job) => {
+  const button = ev.currentTarget;
+  button.disabled = true;
+  try {
+    await job();
+  } catch (error) {
+    fail(error);
+  }
+  draw(await get(path).catch(() => null));
+};
 
 function iso() {
   const holder = el("div", {}, el("p", {className: "muted", textContent: "Lecture des images…"}));
   const manage = el("div", {className: "tools", style: "margin-top:14px"}, el("button", {type: "button", textContent: "Gérer les images", onclick: () => shell().open("iso")}));
+  let recent = 3;
   const draw = (s) => {
+    if (!s) {
+      return;
+    }
     const parts = [];
     if (s.mode === "disk") {
-      parts.push(el("p", {textContent: "Le mode clé USB est actif : le PC gère lui-même les images."}));
+      parts.push(el("p", {textContent: "Tout le stockage est prêté au PC : il gère lui-même les images."}));
     } else if (s.problem) {
       parts.push(el("p", {className: "notice bad", textContent: s.problem}));
     } else {
@@ -468,29 +549,20 @@ function iso() {
         parts.push(el("div", {className: "notice"}, el("div", {className: "grow"}, el("strong", {textContent: base(s.image)}), el("small", {style: "display:block", textContent: s.cdrom ? "Branchée comme lecteur CD" : "Branchée comme clé USB"})),
           el("button", {type: "button", textContent: "Éjecter", onclick: (ev) => work(ev, async () => { await kvmd("/msd/set_connected?connected=0", "POST"); toast("Image éjectée"); })})));
       }
-      const files = s.files.filter((f) => !f.dir && f.path !== s.image && /\.(iso|img|raw|dd|bin|ima|vfd)$/i.test(f.path)).sort((a, b) => base(a.path).localeCompare(base(b.path)));
-      const list = el("div", {className: "panel files"});
-      const filter = (what) => list.replaceChildren(...files.filter((f) => f.path.toLowerCase().includes(what.toLowerCase())).map((f) => el("button", {type: "button", onclick: (ev) => work(ev, () => plug(f, s))},
-        base(f.path), el("small", {textContent: [weight(f.size), f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : ""].filter(Boolean).join(" · ")}))));
-      filter("");
-      if (files.length > 8) {
-        parts.push(el("input", {type: "search", placeholder: "Rechercher", ariaLabel: "Rechercher", style: "width:100%;margin-bottom:10px", oninput: (ev) => filter(ev.target.value)}));
-      }
-      parts.push(files.length ? list : el("p", {className: "muted", textContent: s.mode === "image" ? "Aucune autre image sur le Pi." : "Aucune image sur le Pi. Ajoutes-en depuis la page ISO."}));
+      const files = s.files.filter((f) => f.dir || (f.path !== s.image && !f.incomplete && /\.(iso|img|raw|dd|bin|ima|vfd)$/i.test(f.path)));
+      // Un dossier sans image n'a rien à faire ici.
+      const useful = files.filter((f) => !f.dir || files.some((g) => !g.dir && g.path.startsWith(`${f.path}/`)));
+      const first = (s.recent || []).map((path) => useful.find((f) => !f.dir && f.path === path)).filter(Boolean).slice(0, recent);
+      parts.push(...browser("iso", useful, {first, empty: s.mode === "image" ? "Aucune autre image sur le Pi." : "Aucune image sur le Pi. Ajoutes-en depuis la page ISO.",
+        row: (f, where) => el("button", {type: "button", onclick: (ev) => work(ev, () => plug(f, s))}, base(f.path), note(f, where))}));
     }
     holder.replaceChildren(...parts);
   };
-  const work = async (ev, job) => {
-    const button = ev.currentTarget;
-    button.disabled = true;
-    try {
-      await job();
-    } catch (error) {
-      fail(error);
-    }
-    draw(await get("/iso"));
-  };
-  get("/iso").then(draw, (error) => holder.replaceChildren(el("p", {className: "notice bad", textContent: error.message})));
+  const work = worker("/iso", draw);
+  Promise.all([get("/iso"), get("/modules").catch(() => ({}))]).then(([s, modules]) => {
+    recent = modules.iso?.values.recent ?? recent;
+    draw(s);
+  }, (error) => holder.replaceChildren(el("p", {className: "notice bad", textContent: error.message})));
   return [holder, manage];
 }
 
@@ -507,6 +579,67 @@ async function plug(file, before) {
   }
   toast("Image branchée au PC. Redémarre-le pour l'utiliser.");
 }
+
+// --- Clé USB virtuelle ---
+
+let drawKey = () => {};
+
+function usbKey() {
+  const holder = el("div", {}, el("p", {className: "muted", textContent: "Lecture de la clé…"}));
+  const picker = el("input", {type: "file", multiple: true, hidden: true});
+  const manage = el("div", {className: "tools", style: "margin-top:14px"}, el("button", {type: "button", textContent: "Gérer la clé", onclick: () => shell().open("cle")}));
+  let state = null;
+  let shown = "";
+  const draw = (s) => {
+    state = s || state;
+    const sending = envoi.items().filter((i) => i.state !== "done");
+    // Un rafraîchissement sans nouveauté ne doit pas gêner un appui.
+    const signature = JSON.stringify([state, sending.map((i) => [i.name, i.state, Math.round(i.sent / i.size * 50), i.error])]);
+    if (!state || signature === shown) {
+      return;
+    }
+    shown = signature;
+    const parts = [];
+    if (state.problem) {
+      parts.push(el("p", {className: "notice bad", textContent: state.problem}));
+    } else if (state.job.state === "run") {
+      parts.push(el("p", {textContent: `${state.job.text}…`}));
+    } else if (!state.exists) {
+      parts.push(el("p", {textContent: "Une clé USB virtuelle pour échanger des fichiers avec le PC. Crée-la une fois depuis « Gérer la clé »."}));
+    } else {
+      parts.push(el("div", {className: "notice"}, el("div", {className: "grow"}, el("strong", {textContent: state.attached ? "Branchée au PC" : "Débranchée du PC"}),
+        el("small", {style: "display:block", textContent: state.busy ? "Le PC écrit sur la clé…" : `${weight(state.free)} libres`})),
+      el("button", {type: "button", className: state.attached ? "" : "main", disabled: envoi.busy(), textContent: state.attached ? "Débrancher" : "Brancher",
+        onclick: (ev) => work(ev, async () => { await cle.plug(!state.attached); toast(state.attached ? "Clé débranchée" : "Le PC voit la clé"); })})));
+      parts.push(...sending.map((i) => el("div", {}, el("small", {textContent: i.state === "error" ? `${i.name} : ${i.error}` : i.name, style: i.state === "error" ? "color:var(--bad)" : ""}),
+        i.state === "error" ? null : el("progress", {max: i.size || 1, value: i.sent}))));
+      parts.push(...browser("key", state.files, {empty: "La clé est vide.", row: (f, where) => el("button", {type: "button", title: "Télécharger", onclick: () => cle.download(f.path)}, base(f.path), note(f, where))}));
+      parts.push(el("div", {className: "tools", style: "margin-top:14px"}, el("button", {type: "button", disabled: state.attached, textContent: "Envoyer des fichiers", onclick: () => picker.click()}),
+        el("small", {textContent: state.attached ? "Débranche la clé pour y envoyer des fichiers. Touche un fichier pour le télécharger." : "Touche un fichier pour le télécharger."})));
+    }
+    holder.replaceChildren(...parts);
+  };
+  const refresh = () => get("/cle").then(draw, (error) => state || holder.replaceChildren(el("p", {className: "notice bad", textContent: error.message})));
+  const work = worker("/cle", draw);
+  drawKey = (finished) => (finished ? refresh() : draw());
+  picker.onchange = () => {
+    for (const file of picker.files) {
+      envoi.add(file, places.key);
+    }
+    picker.value = "";
+  };
+  refresh();
+  const timer = setInterval(() => {
+    if (!holder.isConnected) {
+      clearInterval(timer);
+    } else if (!document.hidden) {
+      refresh();
+    }
+  }, 3000);
+  return [holder, picker, manage];
+}
+
+envoi.setup("/cle", (finished) => drawKey(finished));
 
 // --- Options ---
 
@@ -595,7 +728,7 @@ function options() {
         button.disabled = false;
       }}))),
     title("Cette page"),
-    el("div", {className: "panel"}, setting("video", () => video.start(values.video)), touch.matches ? null : setting("scroll"), setting("invert"), touch.matches ? setting("awake", awake) : setting("dot", cursor)),
+    el("div", {className: "panel"}, setting("video", () => video.start(values.video)), setting("format", () => { zone.reset(); crop(); inspect(); }), touch.matches ? null : setting("scroll"), setting("invert"), touch.matches ? setting("awake", awake) : setting("dot", cursor)),
     el("div", {className: "tools", style: "margin-top:16px"}, el("button", {type: "button", textContent: "Interface d'origine", onclick: () => window.open("/kvm/", "_blank")}))];
 }
 
@@ -721,9 +854,8 @@ function listen() {
   });
   addEventListener("resize", layout);
   touch.addEventListener("change", () => { drawKeys(); layout(); cursor(); });
-  try {
-    window.parent.visualViewport?.addEventListener("resize", keyboardGap);
-  } catch { /* ouverte seule */ }
+  $("soft").addEventListener("focus", layout);
+  $("soft").addEventListener("blur", () => setTimeout(layout));
   for (const name of ["link", "streamer", "hid"]) {
     link.addEventListener(name, status);
   }
@@ -736,7 +868,8 @@ function listen() {
       stopHammer();
     }
   });
-  video.addEventListener("size", () => view.size(video.width, video.height));
+  video.addEventListener("size", () => { zone.reset(); crop(); });
+  setInterval(inspect, 700);
   video.addEventListener("fallback", () => toast("H.264 ne passe pas ici, passage en MJPEG"));
   let before = 0;
   setInterval(() => {

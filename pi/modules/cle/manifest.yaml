@@ -1,0 +1,12 @@
+name: Clé USB
+description: Échanger des fichiers avec le PC contrôlé
+icon: modules/cle/icone.svg
+path: modules/cle
+place: 6
+enabled: true
+settings:
+  - {key: auto, label: Brancher au démarrage du PiKVM, type: switch, default: false, help: "Le PC voit la clé dès que le Pi est prêt"}
+  - {key: readonly, label: Protéger en écriture, type: switch, default: false, help: "Le PC peut lire la clé mais pas la modifier. S'applique au prochain branchement"}
+  - {key: again, label: Rebrancher après un envoi, type: switch, default: true, help: "Si tu envoies un fichier alors que la clé est branchée, elle est débranchée le temps de l'envoi"}
+  - {key: sort, label: Trier par, type: select, default: name, options: [[name, Nom], [time, Plus récents d'abord], [size, Plus gros d'abord]]}
+  - {key: limit, label: Limiter la vitesse d'envoi, type: number, min: 0, max: 200, default: 0, unit: Mbit/s, help: "0 = aucune limite"}

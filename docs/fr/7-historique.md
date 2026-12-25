@@ -17,6 +17,7 @@ Ce projet a été refait plusieurs fois. Voici ce qui a été essayé, ce qui es
 | 21 et 22 décembre | Prototype soudé. Programme MicroPython V3.4 : arrêt sûr, transfert par la liaison série, écran dessiné par le RP2040 |
 | 23 décembre | **Nouveau départ** sur une image PiKVM neuve. Interface à modules, Wi-Fi, Réglages |
 | 24 décembre | ISO et mode clé USB, programme d'écran 4.0 à 4.4, correction de la jauge, nouveau KVM, ce dépôt |
+| 25 décembre | Clé USB virtuelle, souris juste sur les écrans qui ne sont pas en 16:9, KVM sur téléphone pliable, dossiers et images récentes dans le KVM |
 
 ## Décisions et leçons
 
@@ -26,7 +27,7 @@ Ce projet a été refait plusieurs fois. Voici ce qui a été essayé, ce qui es
 
 **Une interface à modules plutôt qu'un bloc.** Portable OS remplaçait beaucoup de PiKVM et dépendait de sa version. La version actuelle n'en modifie aucun fichier de programme, se retire en une commande et accepte des ajouts indépendants.
 
-**Un disque n'a qu'un propriétaire.** Partager le même stockage entre le Pi et le PC risque de le corrompre. Le mode clé USB le prête donc entièrement, puis le reprend.
+**Un disque n'a qu'un propriétaire.** Partager le même stockage entre le Pi et le PC risque de le corrompre. Le prêt du stockage le donne donc entièrement, puis le reprend. La clé USB virtuelle suit la même règle : un seul des deux y écrit, l'autre ne fait que la relire.
 
 **La jauge réalimentait l'appareil éteint.** Symptômes : des lignes sur l'écran après l'arrêt, puis un RP2040 bloqué au démarrage. Aucun programme ne pouvait corriger ça : les résistances I²C de la jauge étaient reliées à la batterie. Deux résistances retirées ont réglé les deux pannes. [Explication et réparation](1-materiel.md#la-jauge-à-modifier).
 
@@ -38,12 +39,12 @@ Ce projet a été refait plusieurs fois. Voici ce qui a été essayé, ce qui es
 
 - Programme du RP2040 en C et ses fichiers UF2
 - Comptes multiples et permissions détaillées
-- PIKVM-SHARE, remplacé par le mode clé USB
+- PIKVM-SHARE, remplacé par la clé USB virtuelle
 - Commande de ventilateur, prévue sur le schéma mais jamais montée
 
 ## Idées pour la suite
 
-- Retouches de la page KVM
+- Accès à distance par un réseau privé
 - PCB dédié avec partage de charge
 - Module GPIO pour les boutons Power et Reset d'un PC
 - Mesure de l'autonomie réelle

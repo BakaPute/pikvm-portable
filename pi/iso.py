@@ -11,35 +11,19 @@ import pwd
 import re
 import shutil
 import subprocess
-import threading
 import time
-import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlencode, urlsplit
 
 import exfat
 from commun import RUN, Refus, UnixHTTP, need, run, writable, write
+from fichiers import JUNK, PARTIAL, Fichiers, mounts
 
 FSTAB = Path('/etc/fstab')
 LUN = Path('/sys/kernel/config/usb_gadget/kvmd/functions/mass_storage.usb0/lun.0')
 UDC = Path('/sys/class/udc')
 EMPTY = RUN / 'vide'   # Vu par PiKVM pendant que le PC tient la partition
 VOLUME = RUN / 'volume'
-PARTIAL = '.envois'
-MARGIN = 64 << 20
-LIMIT = 5000
-# Dossiers créés tout seuls par Windows et macOS sur une clé.
-JUNK = ('System Volume Information', '$RECYCLE.BIN', '.Trashes', '.Spotlight-V100', '.fseventsd', '.TemporaryItems')
-
-
-def mounts():
-    """Point de montage -> (source, type, options) ; le dernier monté gagne."""
-    result = {}
-    for line in Path('/proc/self/mounts').read_text().splitlines():
-        source, target, kind, options = line.split()[:4]
-        clean = [re.sub(r'\\(\d{3})', lambda m: chr(int(m[1], 8)), v) for v in (source, target)]
-        result[clean[1]] = (clean[0], kind, options.split(','))
-    return result
 
 
 def lun(name, value=None):
@@ -49,34 +33,19 @@ def lun(name, value=None):
     return value
 
 
-def good_name(name):
-    name = unicodedata.normalize('NFC', str(name)).strip()
-    need(name and not name.startswith('.') and not name.endswith('.') and len(name.encode('utf-16-le')) <= 400
-         and len(name.encode()) <= 240 and name.isprintable() and not re.search(r'[<>:"/\\|?*]', name)
-         and name != 'lost+found' and not re.fullmatch(r'(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?', name),
-         'Nom invalide : évite < > : " / \\ | ? * et le point au début ou à la fin')
-    return name
-
-
-class Iso:
-    def __init__(self, settings):
-        self.settings = settings
-        self.lock = threading.RLock()
-        self.chunks = {}       # Un verrou par envoi en cours
-        self.active = {}       # Dernière activité de chaque envoi
-        self.writers = 0
-        self.last_write = 0.0
-        self.job = {'state': 'idle'}
-        self.cancelled = threading.Event()
+class Iso(Fichiers):
+    def __init__(self, settings, remember=lambda _: None, recent=()):
+        super().__init__(settings)
+        self.cle = None        # Clé virtuelle : son fichier vit dans ce stockage
         self.disk = None       # Compteurs au passage en mode clé USB
         self.lent = False
         self.problem = ''
+        self.recent = list(recent)  # Dernières images branchées
+        self.remember = remember
 
     def routes(self):
-        return {'/iso/mkdir': self.mkdir, '/iso/rename': self.rename, '/iso/move': self.move, '/iso/delete': self.delete,
-                '/iso/begin': self.begin, '/iso/finish': self.finish, '/iso/drop': self.drop, '/iso/url': self.from_url,
-                '/iso/hash': self.checksum, '/iso/cancel': self.cancel, '/iso/usb': self.usb, '/iso/replug': self.replug,
-                '/iso/format': self.format, '/iso/remount': self.remount}
+        return {**super().routes(), '/url': self.from_url, '/hash': self.checksum, '/usb': self.usb, '/replug': self.replug,
+                '/format': self.format, '/remount': self.remount}
 
     @staticmethod
     def lun_flag(name):
@@ -121,7 +90,7 @@ class Iso:
 
     def ready(self):
         need(self.mode()[0] != 'disk', "Le PC utilise la clé USB. Termine d'abord ce mode.")
-        need(self.job['state'] != 'run' or self.job['kind'] in ('hash', 'url'), 'Une opération sur le stockage est en cours')
+        need(self.job['state'] != 'run' or self.job['kind'] in self.STOPPABLE, 'Une opération sur le stockage est en cours')
         need(self.mounted(), "Le stockage des images n'est pas disponible")
         return self.base()
 
@@ -142,6 +111,8 @@ class Iso:
 
     def settle(self, delay=5):
         """Repasse en lecture seule après usage (la molette l'exige pour éteindre)."""
+        if self.cle and self.cle.holds():
+            return  # Le fichier de la clé virtuelle est ouvert en écriture
         with self.lock:
             if self.last_write and not self.writers and time.monotonic() - self.last_write > delay and self.mounted():
                 # Refusé sans dommage si PiKVM écrit lui-même au même moment.
@@ -157,23 +128,6 @@ class Iso:
 
     # ===== Chemins =====
 
-    def resolve(self, name, folder=False):
-        parts = str(name).split('/') if name else []
-        need(all(p and not p.startswith('.') and '\0' not in p for p in parts) and (parts or folder), 'Chemin invalide')
-        base = self.base()
-        path = base.joinpath(*parts)
-        need(os.path.realpath(path) == str(path), 'Chemin invalide')
-        need(path.exists(), 'Élément introuvable, la liste a changé')
-        need(not folder or path.is_dir(), 'Dossier introuvable')
-        return path
-
-    def relative(self, path):
-        return str(path.relative_to(self.base()))
-
-    @staticmethod
-    def marker(path):
-        return path.with_name(f'.__{path.name}.incomplete')
-
     def unused(self, path):
         """Refuse de toucher à une image branchée ou en cours d'écriture."""
         attached = self.mode()[1]
@@ -185,44 +139,10 @@ class Iso:
 
     # ===== Liste =====
 
-    def listing(self):
-        base, rows = self.base(), []
-
-        def walk(folder, prefix):
-            with os.scandir(folder) as items:
-                for item in items:
-                    if item.name.startswith('.') or item.name in JUNK or item.name == 'lost+found' or len(rows) >= LIMIT:
-                        continue
-                    with contextlib.suppress(OSError):
-                        if item.is_dir(follow_symlinks=False):
-                            rows.append({'path': prefix + item.name, 'dir': True})
-                            walk(item.path, prefix + item.name + '/')
-                        elif item.is_file(follow_symlinks=False):
-                            stat = item.stat()
-                            rows.append({'path': prefix + item.name, 'dir': False, 'size': stat.st_size, 'time': int(stat.st_mtime),
-                                         'incomplete': os.path.exists(os.path.join(folder, f'.__{item.name}.incomplete'))})
-        walk(base, '')
-        return rows
-
-    def partials(self):
-        rows = []
-        for meta in (self.base() / PARTIAL).glob('*.json'):
-            with contextlib.suppress(OSError, ValueError, KeyError):
-                data = json.loads(meta.read_text())
-                part = meta.with_suffix('.part')
-                rows.append({'id': meta.stem, 'name': data['name'], 'dir': data['dir'], 'size': data['size'],
-                             'offset': part.stat().st_size if part.exists() else 0,
-                             'active': time.monotonic() - self.active.get(meta.stem, -99) < 30})
-        return rows
-
     def state(self):
         info = self.mounted()
         mode, attached = self.mode()
-        job = dict(self.job)
-        if job['state'] in ('done', 'error') and time.monotonic() - job['ended'] > 600:
-            job = {'state': 'idle'}
-        job.pop('ended', None)
-        result = {'problem': self.problem, 'mode': mode, 'job': job, 'fs': info[1] if info else '', 'files': [], 'partials': [],
+        result = {'problem': self.problem, 'mode': mode, 'job': self.job_state(), 'fs': info[1] if info else '', 'files': [], 'partials': [], 'recent': [], 'key': 0,
                   'size': 0, 'free': 0, 'pc': self.pc(), 'cdrom': False, 'image': ''}
         with contextlib.suppress(OSError):
             result['cdrom'] = lun('cdrom') == '1'
@@ -230,14 +150,32 @@ class Iso:
             base = self.base()
             path = Path(attached)
             result['image'] = str(path.relative_to(base)) if base in path.parents else path.name
+            self.note(result['image'])
         if mode == 'disk':
             result['disk'] = self.counters()
         elif info:
             stat = os.statvfs(self.base())
             result.update(size=stat.f_blocks * stat.f_frsize, free=stat.f_bavail * stat.f_frsize,
                           files=self.listing(), partials=self.partials())
+            known = {f['path'] for f in result['files']}
+            result['recent'] = [p for p in self.recent if p in known]
+            result['key'] = self.cle.weight() if self.cle else 0
             result['fs'] = 'exfat' if info[1] in ('exfat', 'fuseblk') else info[1]
         return result
+
+    def note(self, image):
+        """Garde les dernières images branchées, d'où qu'elles l'aient été."""
+        if image and self.recent[:1] != [image]:
+            self.recent = [image, *(p for p in self.recent if p != image)][:10]
+            self.remember(self.recent)
+
+    def relocate(self, path, target):
+        old, new = self.relative(path), self.relative(target)
+        super().relocate(path, target)
+        moved = [new + p[len(old):] if (p + '/').startswith(old + '/') else p for p in self.recent]
+        if moved != self.recent:
+            self.recent = moved
+            self.remember(moved)
 
     @staticmethod
     def pc():
@@ -251,162 +189,6 @@ class Iso:
         need(path.is_file(), 'Seuls les fichiers peuvent être téléchargés')
         return self.relative(path), path.name
 
-    # ===== Rangement =====
-
-    def mkdir(self, data):
-        with self.lock, self.writing():
-            path = self.resolve(data.get('dir', ''), folder=True) / good_name(data.get('name', ''))
-            need(not path.exists(), 'Ce nom existe déjà ici')
-            path.mkdir()
-            self.own(path)
-        return self.state()
-
-    def relocate(self, path, target):
-        marker = self.marker(path)
-        if target.exists():  # Seule la casse change : exFAT exige deux étapes
-            step = path.with_name(f'.__{path.name}.casse')
-            os.rename(path, step)
-            path = step
-        os.rename(path, target)
-        if marker.exists():
-            os.rename(marker, self.marker(target))
-
-    def rename(self, data):
-        with self.lock, self.writing():
-            path = self.resolve(data.get('path'))
-            self.unused(path)
-            target = path.with_name(good_name(data.get('name', '')))
-            # exFAT ignore la casse : renommer « a.iso » en « A.iso » reste permis.
-            same = target.name.casefold() == path.name.casefold()
-            need(target.name not in os.listdir(path.parent) and (same or not target.exists()), 'Ce nom existe déjà ici')
-            self.relocate(path, target)
-        return self.state()
-
-    def move(self, data):
-        with self.lock, self.writing():
-            folder = self.resolve(data.get('dir', ''), folder=True)
-            paths = [self.resolve(p) for p in data.get('paths') or []]
-            need(paths, 'Rien à déplacer')
-            for path in paths:
-                self.unused(path)
-                need(folder != path and path not in folder.parents, f'« {path.name} » ne peut pas aller dans lui-même')
-                need(path.parent == folder or not (folder / path.name).exists(), f'« {path.name} » existe déjà dans ce dossier')
-            need(len({p.name.casefold() for p in paths}) == len(paths), 'Deux éléments choisis ont le même nom')
-            for path in paths:
-                if path.parent != folder:
-                    self.relocate(path, folder / path.name)
-        return self.state()
-
-    def delete(self, data):
-        with self.lock, self.writing():
-            paths = [self.resolve(p) for p in data.get('paths') or []]
-            need(paths, 'Rien à supprimer')
-            for path in paths:
-                self.unused(path)
-            for path in paths:
-                if not path.exists():
-                    continue  # Déjà parti avec son dossier
-                if path.is_dir():
-                    shutil.rmtree(path)
-                else:
-                    path.unlink()
-                    self.marker(path).unlink(missing_ok=True)
-        return self.state()
-
-    # ===== Envoi depuis le navigateur, reprise possible =====
-
-    def target(self, data):
-        folder = [good_name(p) for p in str(data.get('dir', '')).split('/') if p]
-        name = good_name(data.get('name', ''))
-        path = self.base().joinpath(*folder, name)
-        need(not path.exists(), f'« {name} » existe déjà dans ce dossier')
-        return '/'.join(folder), name
-
-    def begin(self, data):
-        size = data.get('size')
-        need(isinstance(size, int) and size > 0, 'Fichier vide')
-        folder, name = self.target(data)
-        key = hashlib.sha256(json.dumps([folder, name, size, data.get('stamp')]).encode()).hexdigest()[:20]
-        with self.lock, self.writing() as base:
-            store = base / PARTIAL
-            store.mkdir(exist_ok=True)
-            part = store / f'{key}.part'
-            offset = part.stat().st_size if part.exists() else 0
-            stat = os.statvfs(base)
-            need(size - offset + MARGIN < stat.f_bavail * stat.f_frsize, f'Pas assez de place pour « {name} »')
-            write(store / f'{key}.json', json.dumps({'name': name, 'dir': folder, 'size': size}))
-            part.touch()
-            self.active[key] = time.monotonic()
-        return {'id': key, 'offset': offset}
-
-    def pieces(self, key):
-        need(re.fullmatch(r'[0-9a-f]{20}', str(key)), 'Envoi inconnu')
-        store = self.base() / PARTIAL
-        meta = store / f'{key}.json'
-        need(meta.exists(), 'Envoi introuvable, recommence')
-        return json.loads(meta.read_text()), meta, store / f'{key}.part'
-
-    def chunk(self, query, stream, length):
-        key = query.get('id')
-        need(str(query.get('offset', '')).isdigit() and 0 < length <= 64 << 20, 'Envoi invalide')
-        guard = self.chunks.setdefault(key, threading.Lock())
-        need(guard.acquire(timeout=20), 'Cet envoi est déjà en cours ailleurs')  # pylint: disable=consider-using-with
-        try:
-            with self.writing():
-                data, _, part = self.pieces(key)
-                with open(part, 'ab') as file:
-                    offset = file.tell()
-                    wanted = int(query['offset']) == offset and offset + length <= data['size']
-                    try:
-                        while length:
-                            block = stream.read(min(length, 1 << 18))
-                            if not block:
-                                raise Refus('Envoi interrompu')
-                            length -= len(block)
-                            if wanted:
-                                file.write(block)
-                                offset += len(block)
-                            self.active[key] = time.monotonic()
-                    except OSError as error:  # Wi-Fi coupé : ce qui est arrivé est gardé
-                        raise Refus('Envoi interrompu') from error
-                    finally:
-                        file.flush()
-                        os.fsync(file.fileno())
-                        # Libère la mémoire : le Pi n'a que 512 Mo.
-                        os.posix_fadvise(file.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
-            return {'offset': offset}
-        finally:
-            guard.release()
-
-    def publish(self, part, folder, name):
-        """Met un fichier complet à sa place, d'un seul coup."""
-        path = self.base()
-        for piece in filter(None, folder.split('/')):
-            path = path / piece
-            if not path.exists():
-                path.mkdir()
-                self.own(path)
-        need(not (path / name).exists(), f'« {name} » existe déjà dans ce dossier')
-        self.own(part)
-        os.rename(part, path / name)
-
-    def finish(self, data):
-        with self.lock, self.writing():
-            meta, meta_path, part = self.pieces(data.get('id'))
-            need(part.stat().st_size == meta['size'], "L'envoi n'est pas complet")
-            self.publish(part, meta['dir'], meta['name'])
-            meta_path.unlink()
-            self.active.pop(data['id'], None)
-        return self.state()
-
-    def drop(self, data):
-        with self.lock, self.writing():
-            _, meta_path, part = self.pieces(data.get('id'))
-            meta_path.unlink()
-            part.unlink(missing_ok=True)
-            self.active.pop(data['id'], None)
-        return self.state()
-
     def clean(self):
         days = int(self.settings().get('keep') or 7)
         old = [m for m in (self.base() / PARTIAL).glob('*') if time.time() - m.stat().st_mtime > days * 86400]
@@ -415,35 +197,7 @@ class Iso:
                 for path in old:
                     path.unlink(missing_ok=True)
 
-    # ===== Tâches longues, une à la fois =====
-
-    def start(self, kind, text, work, **extra):
-        with self.lock:
-            need(self.job['state'] != 'run', 'Une autre opération est déjà en cours')
-            self.cancelled.clear()
-            self.job = {'state': 'run', 'kind': kind, 'text': text, 'done': 0, 'total': 0, **extra}
-        threading.Thread(target=self.work, args=(kind, work), daemon=True).start()
-        return self.state()
-
-    def work(self, kind, work):
-        try:
-            message, extra = work()
-            self.job = {'state': 'done', 'kind': kind, 'message': message, 'ended': time.monotonic(), **extra}
-        except Exception as error:  # pylint: disable=broad-except
-            print('ISO:', kind, type(error).__name__, error, flush=True)
-            text = str(error) if isinstance(error, Refus) else "L'opération a échoué"
-            self.job = {'state': 'error', 'kind': kind, 'message': text, 'ended': time.monotonic()}
-
-    def step(self, text):
-        self.job['text'] = text
-
-    def cancel(self, _data):
-        if self.job['state'] == 'run':
-            need(self.job['kind'] in ('hash', 'url'), 'Cette opération ne peut pas être interrompue')
-            self.cancelled.set()
-        else:
-            self.job = {'state': 'idle'}
-        return self.state()
+    # ===== Vérification et lien =====
 
     def checksum(self, data):
         self.ready()
@@ -483,7 +237,7 @@ class Iso:
                 part = base / PARTIAL / f'url-{key}.part'
                 stat = os.statvfs(base)
                 have = part.stat().st_size if part.exists() else 0
-                need(size - have + MARGIN < stat.f_bavail * stat.f_frsize, f'Pas assez de place pour « {name} »')
+                need(size - have + self.MARGIN < stat.f_bavail * stat.f_frsize, f'Pas assez de place pour « {name} »')
                 self.job['total'] = size
                 code = 1
                 for _ in range(5):
@@ -507,7 +261,7 @@ class Iso:
                     self.cancelled.wait(1)
                     need(not self.cancelled.is_set(), 'Téléchargement annulé')
                     stat = os.statvfs(part.parent)
-                    need(stat.f_bavail * stat.f_frsize > MARGIN, 'Stockage plein')
+                    need(stat.f_bavail * stat.f_frsize > self.MARGIN, 'Stockage plein')
                     if part.exists():
                         self.job['done'] = part.stat().st_size
             except Refus:
@@ -542,14 +296,22 @@ class Iso:
 
     def replug(self, _data=None):
         """Débranche et rebranche la prise, vu du PC (clavier et souris compris)."""
+        for _ in range(20):
+            if not self.cle or not self.cle.writing_now():
+                break
+            time.sleep(0.5)
+        else:
+            raise Refus('Le PC écrit sur la clé USB virtuelle. Attends la fin de la copie.')
         need(run('kvmd-otgconf', '--reset-gadget', timeout=30).returncode == 0, "La prise USB n'a pas pu être reconnectée")
         return {}
 
     def quiet(self):
         """Personne ne doit utiliser le stockage."""
         need(self.job['state'] != 'run', 'Une autre opération est déjà en cours')
-        need(not self.writers and all(time.monotonic() - t > 30 for t in self.active.values()), "Un envoi est en cours. Attends la fin ou annule-le.")
         need(not self.kvmd_uploading(), 'Un envoi est en cours depuis le menu KVM')
+        if self.cle:
+            self.cle.leave()
+        need(not self.uploading(), "Un envoi est en cours. Attends la fin ou annule-le.")
 
     def release(self):
         """Démonte vraiment la partition, sans que PiKVM ne perde le fil."""
@@ -773,6 +535,10 @@ class Iso:
                     elif not lending and not self.problem and str(self.base()) in mounts() and not self.mounted():
                         self.start('usb-off', 'Retour du stockage au Pi', lambda: self.take_back(True))
                     elif not lending and self.mounted():
+                        mode, path = self.mode()
+                        base = str(self.base()) + '/'
+                        if mode == 'image' and path.startswith(base):
+                            self.note(path[len(base):])
                         self.settle()
                         if time.monotonic() - cleaned > 3600:
                             cleaned = time.monotonic()

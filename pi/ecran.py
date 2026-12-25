@@ -5,6 +5,7 @@ ajoute ses pages avec /usr/share/kvmd/extras/<nom>/ecran.py, voir LISEZMOI.md.
 """
 import base64
 import collections
+import contextlib
 import fcntl
 import hashlib
 import importlib.util
@@ -578,6 +579,8 @@ class Ecran:
         """Raison de ne pas couper maintenant, ou chaîne vide."""
         if STOP.exists():
             return 'Arrêt verrouillé'
+        if self.iso.cle.on:
+            return 'usb'
         base = str(self.iso.base())
         options = {}
         for line in MOUNTS.read_text().splitlines():
@@ -596,6 +599,8 @@ class Ecran:
 
     def power_off(self, eject=False):
         self.verify()
+        with contextlib.suppress(Refus):
+            self.iso.cle.leave()
         for _ in range(12):
             reason = self.guard()
             if not reason or reason == 'usb':
@@ -635,6 +640,7 @@ class Ecran:
         return None
 
     def eject_all(self):
+        self.iso.cle.unplug(True)
         mode = self.iso.mode()[0]
         if mode == 'disk':
             self.iso.usb({'on': False, 'force': True})
@@ -642,18 +648,21 @@ class Ecran:
         elif mode == 'image':
             self.iso.kvmd('POST', '/msd/set_connected', connected=0)
 
-    def wait_iso(self):
-        while self.iso.job['state'] == 'run':
-            if self.iso.job.get('text'):
-                self.busy(self.iso.job['text'])
+    def wait_iso(self, files=None):
+        files = files or self.iso
+        while files.job['state'] == 'run':
+            if files.job.get('text'):
+                done, total = files.job['done'], files.job['total']
+                self.busy(files.job['text'] + (f' {100 * done // total} %' if total else ''))
             time.sleep(0.4)
-        job = dict(self.iso.job)
+        job = dict(files.job)
         need(job['state'] != 'error', job.get('message', ''))
         return job.get('message', '')
 
     def reboot(self):
         reason = self.guard()
         need(reason in ('', 'usb'), reason)
+        self.iso.cle.unplug()
         self.link.send('P', b'1' + encode('Redémarrage du Pi'))
         time.sleep(0.4)
         need(run('systemctl', 'reboot').returncode == 0, 'Redémarrage refusé')
@@ -847,7 +856,7 @@ class Ecran:
             if signal is not None:
                 level = 4 if signal > -56 else 3 if signal > -67 else 2 if signal > -76 else 1
         mode = self.iso.mode()[0]
-        flag = {'image': 'CD', 'disk': 'USB'}.get(mode, '')
+        flag = {'image': 'CD', 'disk': 'USB'}.get(mode, 'USB' if self.iso.cle.on else '')
         self.level = [rssi, flag]
         return SEP.join([time.strftime('%H:%M').encode(), b'%d' % level, flag.encode()])
 

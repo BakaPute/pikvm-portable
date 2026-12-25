@@ -19,7 +19,8 @@ PiKVM Portable builds on [PiKVM](https://pikvm.org) for the Raspberry Pi Zero 2 
 | | |
 |---|---|
 | **KVM** | H.264 video, keyboard, mouse, touch gestures, zoom, shortcuts, BIOS entry, pasted text |
-| **ISO images** | Resumable browser uploads, folders, booting a PC from them, USB drive mode |
+| **ISO images** | Resumable browser uploads, folders, booting a PC from them, lending the storage over the cable |
+| **Virtual USB stick** | Files exchanged both ways with the controlled PC, while the KVM and an ISO image keep working |
 | **Display and knob** | Everything works without the web page: Wi-Fi, ISO, KVM, battery, system. Connection QR codes |
 | **Wi-Fi** | Change network from the display or the web, access point when nothing is around |
 | **Power** | Push-button start, clean shutdown followed by a full cut-off, automatic low-battery shutdown |
@@ -77,7 +78,8 @@ docs/          guides in French and English
 | Display, knob, settings, RP2040 update | ✅ | ✅ |
 | Web interface, KVM with a real PC | ✅ | ✅ |
 | Uploading and attaching ISO images | Partial | ✅ |
-| USB drive mode, Wi-Fi access point | To confirm | ✅ |
+| Virtual USB stick | To confirm | ✅ |
+| Lending the storage to the PC, Wi-Fi access point | To confirm | ✅ |
 | `.uf2` file on a brand-new RP2040 | To confirm | ✅ |
 | `install.sh` on a fresh PiKVM card | To confirm | ✅ |
 | Charging while in use, measured battery life | To confirm | – |

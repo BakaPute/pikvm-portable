@@ -4,7 +4,7 @@
 set -uo pipefail
 
 EXTRAS=/usr/share/kvmd/extras
-MODULES="portable kvm iso wifi reglages"
+MODULES="portable kvm iso cle wifi reglages"
 UNIT=/etc/systemd/system/portable-api.service
 API=/run/portable/api.sock
 CSS=/etc/kvmd/web.css
@@ -136,7 +136,7 @@ main() {
 		cp "$EXTRAS/portable/portable-api.service" "$UNIT" || die "service"
 	else
 		systemctl disable -q --now portable-api 2>/dev/null
-		rm -f "$UNIT"
+		rm -f "$UNIT" /etc/kvmd/override.d/0101-portable-cle.yaml
 		[ -f "/etc/systemd/system/$OLD.service" ] && systemctl enable -q --now "$OLD"
 	fi
 	cat "$tmp/new.css" > "$CSS" || die "écriture du thème"

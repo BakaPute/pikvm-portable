@@ -9,7 +9,7 @@ Lire d'abord [docs/fr/4-fonctionnement.md](docs/fr/4-fonctionnement.md) et [docs
 - Ne jamais demander de réinitialiser ou de reprogrammer le RP2040 par USB tant que le Pi en dépend.
 - L'application du RP2040 reste sous 32768 octets et garde les commandes `ARM32`, `CANCEL32`, `BEGIN32`, `DATA32`, `END32`.
 - Un seul programme ouvre `/dev/ttyAMA0` : `portable-api`.
-- Le stockage des images n'est jamais monté par le Pi et prêté au PC en même temps.
+- Le stockage des images n'est jamais monté par le Pi et prêté au PC en même temps. La clé USB virtuelle branchée au PC n'est jamais montée en écriture par le Pi.
 
 ## Travail
 
