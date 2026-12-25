@@ -25,10 +25,10 @@ Quand l'écran est assombri ou éteint, le premier geste le réveille seulement.
 | Images ISO | Brancher, éjecter, déplacer, renommer, supprimer, images récentes, clé USB virtuelle, prêt du stockage |
 | KVM | La molette pilote le PC, envoi de touches, anti-veille |
 | Batterie | Charge, tension, autonomie estimée, arrêt automatique |
-| Système | Processeur, mémoire, température, redémarrages |
+| Système | Processeur, mémoire, température, redémarrages, mise à jour |
 | Écran | Luminosité, veille, sens de la molette, voyant, pages affichées |
 
-L'accueil reste affiché. **Un clic ouvre les autres pages**, puis tourner passe de l'une à l'autre et un nouveau clic ouvre le menu de la page. Sans geste pendant 10 secondes, l'écran revient à l'accueil : le décompte s'affiche en bas à droite. Il ne joue pas dans les menus. Un appui de 0,5 s y ramène tout de suite. La durée se règle dans **Réglages > Écran**, ou sur l'écran dans **Écran > Retour accueil**.
+L'accueil reste affiché. **Un clic ouvre les autres pages**, puis tourner passe de l'une à l'autre et un nouveau clic ouvre le menu de la page. Sans geste pendant 10 secondes, l'écran revient à l'accueil : le décompte s'affiche dans le bandeau, à gauche du signal Wi-Fi. Il ne joue pas dans les menus. Un appui de 0,5 s y ramène tout de suite. La durée se règle dans **Réglages > Écran**, ou sur l'écran dans **Écran > Retour accueil**.
 
 L'ordre des pages se choisit dans **Réglages > Écran**, qui montre aussi l'écran en direct et permet de le piloter.
 

@@ -305,6 +305,7 @@ def address():
 class Ecran:
     def __init__(self, wifi, iso, store, save):
         self.wifi, self.iso, self.store, self.save_store = wifi, iso, store, save
+        self.maj = None  # Mise à jour depuis GitHub, reliée par api.py
         self.link = Liaison(self.hello, self.on_event, self.on_raw)
         self.version = ''
         self.trial = False
@@ -581,6 +582,8 @@ class Ecran:
         """Raison de ne pas couper maintenant, ou chaîne vide."""
         if STOP.exists():
             return 'Arrêt verrouillé'
+        if self.maj and self.maj.job['state'] == 'run':
+            return 'Mise à jour en cours'
         if self.iso.cle.on:
             return 'usb'
         base = str(self.iso.base())

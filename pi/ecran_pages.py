@@ -443,11 +443,30 @@ def pages(ui):
         return ('g', 'CPU', str(load), f'{load}%', 'RAM', str(100 * used // total), f'{used}Mo', 'Temp', str(round(temp * 100 / 85)), f'{temp:.0f}°C',
                 'Carte', str(disk), f'{disk}%')
 
+    def update_menu():
+        s = ui.maj.check()
+        latest, mine = s['latest'], s['installed']['date']
+        rows = [info('Installée', time.strftime('%d/%m %Hh%M', time.localtime(mine)) if mine else '?')]
+        if s['job']['state'] == 'run' or not latest:
+            return rows + [info('Mise à jour en cours')]
+        if latest['available']:
+            return rows + [info('Publiée', time.strftime('%d/%m %Hh%M', time.localtime(latest['date']))),
+                           action('Installer', update_start, 'Installer ? Environ 3 minutes, ne coupe pas.')]
+        return rows + [info("Version d'essai" if latest['trial'] else 'Tout est à jour'), action('Vérifier', update_check)]
+
+    def update_check():
+        latest = ui.maj.check({'force': True})['latest']
+        return 'Nouvelle version' if latest['available'] else 'Rien de nouveau'
+
+    def update_start():
+        ui.maj.start()
+        ui.home()
+
     def system_menu():
         minutes = int(float(Path('/proc/uptime').read_text().split()[0])) // 60
         return [action('Éteindre', ui.power_off, 'Éteindre le PiKVM ?'), action('Redémarrer le Pi', ui.reboot, 'Redémarrer le Pi ?'),
                 action('Redémarrer KVM', restart_kvm, 'Redémarrer le service KVM ?'),
-                info('Nom', socket.gethostname()[:14]), info('Adresse', address()[:15] or 'aucune'),
+                lien('Mise à jour', update_menu, key='maj'), info('Nom', socket.gethostname()[:14]), info('Adresse', address()[:15] or 'aucune'),
                 info('Allumé', f'{minutes // 1440}j {minutes // 60 % 24}h{minutes % 60:02d}')]
 
     # ===== Réglages de l'écran =====

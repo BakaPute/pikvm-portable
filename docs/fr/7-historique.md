@@ -17,7 +17,7 @@ Ce projet a été refait plusieurs fois. Voici ce qui a été essayé, ce qui es
 | 21 et 22 décembre | Prototype soudé. Programme MicroPython V3.4 : arrêt sûr, transfert par la liaison série, écran dessiné par le RP2040 |
 | 23 décembre | **Nouveau départ** sur une image PiKVM neuve. Interface à modules, Wi-Fi, Réglages |
 | 24 décembre | ISO et mode clé USB, programme d'écran 4.0 à 4.4, correction de la jauge, nouveau KVM, ce dépôt |
-| 25 décembre | Clé USB virtuelle, souris juste sur les écrans qui ne sont pas en 16:9, KVM sur téléphone pliable, dossiers et images récentes dans le KVM. Programme d'écran 4.5 : accueil à part, retour automatique |
+| 25 décembre | Clé USB virtuelle, souris juste sur les écrans qui ne sont pas en 16:9, KVM sur téléphone pliable, dossiers et images récentes dans le KVM. Programme d'écran 4.6 : accueil à part, retour automatique. Mise à jour depuis l'appareil |
 
 ## Décisions et leçons
 

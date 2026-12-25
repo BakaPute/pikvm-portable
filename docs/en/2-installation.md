@@ -69,7 +69,9 @@ To try the KVM, connect the PC over HDMI and USB, then open the **KVM** page.
 
 ## Updating
 
-Run the command from step 3 again. If a newer display program exists, **Réglages > Écran** (Settings > Display) offers to install it.
+In **Réglages > PiKVM > Mise à jour** (Settings > PiKVM > Update), or on the display in **Système > Mise à jour**. The Pi compares its version with this repository, downloads the new one and installs it, display program included. If it fails, the previous version is restored.
+
+Running the command from step 3 again does the same by hand. The display must then be updated in **Réglages > Écran** (Settings > Display).
 
 ## Removing everything
 

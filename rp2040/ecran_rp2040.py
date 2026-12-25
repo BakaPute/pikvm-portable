@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.5'
+VER = b'4.6'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -429,6 +429,11 @@ def status(title):
                 else:
                     FB.pixel(x+i*2, 6, 1)
         x -= 3
+    if G.left:  # Décompte avant le retour à l'accueil
+        c = b'%d' % G.left
+        x -= 5*len(c)
+        small(c, x, 0)
+        x -= 3
     if G.flag:
         x = x - 5*len(G.flag)
         small(G.flag, x, 0)
@@ -680,11 +685,6 @@ def render():
             if s[2]:
                 w = 128//(n-1)
                 FB.hline((s[2]-1)*w, 63, w, 1)
-                if G.left:  # Décompte avant le retour à l'accueil
-                    c = b'%d' % G.left
-                    w = 5*len(c)
-                    FB.fill_rect(125-w, 53, w+3, 9, 0)
-                    small(c, 127-w, 54)
         else:
             status(b'PiKVM')
             text(b'Chargement...', 25, 30)

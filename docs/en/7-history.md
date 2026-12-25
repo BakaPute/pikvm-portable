@@ -17,7 +17,7 @@ This project was rebuilt several times. Here is what was tried, what stayed, and
 | 21 and 22 December | Soldered prototype. MicroPython program V3.4: safe shutdown, transfer over the serial link, display drawn by the RP2040 |
 | 23 December | **Fresh start** on a new PiKVM image. Modular interface, Wi-Fi, Settings |
 | 24 December | ISO and USB drive mode, display program 4.0 to 4.4, gauge fix, new KVM, this repository |
-| 25 December | Virtual USB stick, accurate mouse on displays that are not 16:9, KVM on foldable phones, folders and recent images in the KVM. Display program 4.5: separate home page, automatic return |
+| 25 December | Virtual USB stick, accurate mouse on displays that are not 16:9, KVM on foldable phones, folders and recent images in the KVM. Display program 4.6: separate home page, automatic return. Update from the device |
 
 ## Decisions and lessons
 

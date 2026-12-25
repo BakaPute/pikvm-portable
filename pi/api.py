@@ -29,6 +29,7 @@ from cle import Cle  # noqa: E402
 from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # noqa: E402
 from ecran import Ecran  # noqa: E402
 from iso import Iso  # noqa: E402
+from maj import Maj  # noqa: E402
 
 IFACE = 'wlan0'
 CTRL = Path('/run/wpa_supplicant')
@@ -790,14 +791,27 @@ ISO = Iso(lambda: modules().get('iso', {}).get('values', {}), lambda names: save
 CLE = ISO.cle = Cle(lambda: modules().get('cle', {}).get('values', {}), ISO)
 STORAGE = {'/iso': ISO, '/cle': CLE}
 ECRAN = Ecran(WIFI, ISO, store, save_store)
+
+
+def ready_to_update():
+    need(ISO.mode()[0] != 'disk', "Tout le stockage est prêté au PC. Termine d'abord ce mode dans ISO.")
+    need(all(f.job['state'] != 'run' and not f.uploading() for f in STORAGE.values()) and not ISO.kvmd_uploading(),
+         'Un envoi ou une opération sur le stockage est en cours')
+    need(ECRAN.update_job['state'] != 'run', "L'écran se met à jour en ce moment")
+    battery = ECRAN.battery
+    need(not battery or battery['percent'] >= 10 or (ECRAN.rate() or 0) > 0, 'Batterie trop faible. Branche le chargeur.')
+
+
+MAJ = ECRAN.maj = Maj(ready_to_update, ECRAN)
 GET = {'/kvm/macros': macros, '/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
-       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/cle': CLE.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen}
+       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/cle': CLE.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen, '/maj': MAJ.state}
 POST = {'/kvm/macros': set_macros, '/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
         '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
         '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **{prefix + path: work for prefix, files in STORAGE.items() for path, work in files.routes().items()},
         '/wifi/hotspot': lambda d: WIFI.hotspot_on() if d.get('on') else WIFI.hotspot_off(),
         '/ecran/set': ECRAN.set, '/ecran/pages': ECRAN.set_pages, '/ecran/update': ECRAN.update, '/ecran/move': ECRAN.inject,
-        '/ecran/live': ECRAN.live, '/ecran/watch': ECRAN.watch, '/ecran/script': ECRAN.set_script}
+        '/ecran/live': ECRAN.live, '/ecran/watch': ECRAN.watch, '/ecran/script': ECRAN.set_script,
+        '/maj/check': MAJ.check, '/maj/start': MAJ.start}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -897,6 +911,7 @@ def main():
     ECRAN.load()
     ECRAN.menus_reset()
     ECRAN.start()
+    MAJ.recover()
     server.serve_forever()
 
 

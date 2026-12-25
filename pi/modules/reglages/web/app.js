@@ -101,6 +101,7 @@ function pi() {
     ...section("Appareil",
       field("Nom", "Affiché sur l'accueil et sur l'écran du Pi", s.hostname, {required: true, maxLength: 32, pattern: "[a-zA-Z0-9]([a-zA-Z0-9\\-]*[a-zA-Z0-9])?"}, (v) => set({hostname: v})),
       choice("Fuseau horaire", "", s.timezone, s.timezones, (v) => set({timezone: v}))),
+    ...updateSection(),
     ...section("Services",
       service("webterm", "Terminal web", "Désactivé, il disparaît du menu"),
       service("vnc", "Accès VNC", "Pour un logiciel VNC, avec les identifiants PiKVM")),
@@ -112,6 +113,76 @@ function pi() {
         el("button", {className: "bad", textContent: "Redémarrer le Pi", onclick: () => run("reboot", "Redémarrer le Pi ?", "Tu perds l'accès pendant environ deux minutes. S'il ne revient pas, il faudra être sur place.", "Redémarrer le Pi")}))),
     s.kvmd ? el("p", {className: "muted", style: "margin-top:20px", textContent: `PiKVM ${s.kvmd}`}) : "",
   ];
+}
+
+// Cherche la version publiée sur GitHub et l'installe, écran compris.
+function updateSection() {
+  const list = el("div", {className: "panel"});
+  const when = (date) => (date ? new Date(date * 1000).toLocaleString("fr-FR", {dateStyle: "long", timeStyle: "short"}) : "inconnue");
+  let follow = false;
+  const button = (textContent, work, main) => el("button", {className: main ? "main" : "", textContent, onclick: async (ev) => {
+    ev.target.disabled = true;
+    try {
+      show(await work());
+    } catch (error) {
+      toast(error.message, true);
+      ev.target.disabled = false;
+    }
+  }});
+  const check = (force) => post("/maj/check", {force});
+  const install = async () => (await ask("Installer la mise à jour ?", "Environ 3 minutes, écran du boîtier compris. Le KVM peut se couper un instant. Garde le Pi allumé et connecté à Internet.\n\nTes réglages, tes images et ta clé USB sont conservés. En cas d'échec, la version actuelle est remise.", "Installer")
+    ? post("/maj/start") : get("/maj"));
+  const show = ({installed, latest, job}) => {
+    const mine = `Version du ${when(installed.date)}${installed.commit ? ` · ${installed.commit.slice(0, 7)}` : ""}`;
+    if (job.state === "run") {
+      list.replaceChildren(el("div", {className: "row"}, el("div", {className: "grow"}, el("strong", {textContent: `${job.text}…`}), el("small", {textContent: "N'éteins pas le Pi. Cette page peut perdre le contact un moment, elle reprend toute seule."}), el("progress", {style: "margin-top:12px"}))));
+      wait();
+      return;
+    }
+    const rows = [];
+    if (job.state !== "idle") {
+      rows.push(row(job.message, "", job.state === "done" ? el("button", {className: "main", textContent: "Recharger la page", onclick: () => (window.top || window).location.reload()}) : null));
+    }
+    if (!latest) {
+      rows.push(row("Interface Portable", mine, button("Vérifier", () => check(true))));
+    } else if (latest.available) {
+      rows.push(row("Nouvelle version disponible", `${latest.trial ? "Remplace la version d'essai installée. " : ""}Publiée le ${when(latest.date)}`, button("Mettre à jour", install, true)));
+      if (latest.news.length) {
+        rows.push(el("div", {className: "row"}, el("div", {className: "grow"}, el("strong", {textContent: "Nouveautés"}), ...latest.news.map((t) => el("small", {textContent: `• ${t}`})))));
+      }
+    } else {
+      rows.push(row(latest.trial ? "Version d'essai, plus récente que la version publiée" : "À jour", mine, button("Vérifier", () => check(true))));
+    }
+    list.replaceChildren(...rows);
+  };
+  const wait = async () => {
+    if (follow) {
+      return;
+    }
+    follow = true;
+    while (list.isConnected) {
+      await new Promise((done) => setTimeout(done, 2000));
+      const next = await get("/maj").catch(() => null);
+      if (next && next.job.state !== "run") {
+        follow = false;
+        show(next);
+        return;
+      }
+      if (next) {
+        list.querySelector("strong").textContent = `${next.job.text}…`;
+      }
+    }
+    follow = false;
+  };
+  list.append(row("Interface Portable", "Recherche d'une mise à jour…"));
+  get("/maj").then((s) => {
+    if (s.job.state === "run" || s.job.state === "done") {
+      show(s);
+      return;
+    }
+    check(false).then(show, (error) => { show({...s, latest: null}); list.append(el("div", {className: "row"}, el("small", {textContent: error.message}))); });
+  }, (error) => list.replaceChildren(row("Interface Portable", error.message)));
+  return [el("div", {className: "head"}, el("h2", {textContent: "Mise à jour"})), list];
 }
 
 function kvm() {
@@ -346,7 +417,7 @@ function screenPage(s, holder) {
       link("rotate", toggle("Écran retourné", "Si le boîtier est monté à l'envers", c.rotate, set("rotate")))),
     ...ledPage(s, set, link, updates),
     ...section("Molette",
-      link("home", choice("Revenir à l'accueil après", "Sans geste sur les pages. Le décompte s'affiche en bas à droite. Ne joue pas dans les menus", String(c.home), [["0", "Jamais"], ["5", "5 s"], ["10", "10 s"], ["20", "20 s"], ["30", "30 s"], ["60", "1 min"]], number("home"))),
+      link("home", choice("Revenir à l'accueil après", "Sans geste sur les pages. Le décompte s'affiche en haut. Ne joue pas dans les menus", String(c.home), [["0", "Jamais"], ["5", "5 s"], ["10", "10 s"], ["20", "20 s"], ["30", "30 s"], ["60", "1 min"]], number("home"))),
       link("reverse", toggle("Sens inversé", "", c.reverse, set("reverse"))),
       link("speed", choice("Accélération des réglages", "Plus tu tournes vite, plus la valeur avance : de 1, 5 ou 10", String(c.speed), [["0", "Aucune, toujours de 1"], ["1", "Calme, il faut tourner très vite"], ["2", "Normale"], ["3", "Rapide"]], number("speed"))),
       choice("Sensibilité", "Change-la s'il faut deux crans pour avancer d'une ligne, ou si un cran en saute une", String(c.steps), [["4", "Normale"], ["2", "Double"]], number("steps")))]),
