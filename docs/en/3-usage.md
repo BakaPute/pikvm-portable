@@ -22,7 +22,7 @@ When the display is dimmed or off, the first gesture only wakes it. In text entr
 |---|---|
 | Accueil (home) | Time, address, network, CPU. QR codes for the web page and the Wi-Fi |
 | Wi-Fi | Networks, password entry, access point |
-| Images ISO | Attach, eject, move, rename, delete, USB drive mode |
+| Images ISO | Attach, eject, move, rename, delete, recent images, virtual USB stick, lending the storage |
 | KVM | The knob drives the PC, send keys, keep-awake |
 | Batterie (battery) | Charge, voltage, estimated time left, automatic shutdown |
 | Système (system) | CPU, memory, temperature, restarts |
@@ -58,8 +58,11 @@ The tools:
 - **Touches** (keys): phone keyboard, Ctrl, Alt, arrows, F1 to F12. One tap on Ctrl applies to the next key, two taps hold it.
 - **Raccourcis** (shortcuts): Windows and Linux combinations, your own shortcuts, and **Entrer dans le BIOS** (enter the BIOS), which repeats a key while the PC starts.
 - **Texte** (text): types pasted text on the PC. Choose the PC's keyboard layout: a BIOS almost always uses US English.
-- **ISO**: attach or eject an image without leaving the page.
+- **ISO**: attach or eject an image without leaving the page, with your folders and recent images.
+- **Clé USB** (USB stick): exchanges files with the PC, see [below](#the-virtual-usb-stick).
 - **Options**: quality, mouse type, speed, keyboard and mouse repair.
+
+If the PC's display is not 16:9, the black bars are removed and the mouse goes exactly from edge to edge. If detection gets it wrong, choose the format in **Options > Format de l'écran du PC** (PC display format).
 
 If the pointer does not move in a BIOS, set **Options > Type de souris** (mouse type) to Relative, when offered.
 
@@ -69,7 +72,22 @@ If the pointer does not move in a BIOS, set **Options > Type de souris** (mouse 
 
 - **Upload** (Envoyer): drop files onto the page. An interrupted upload resumes where it stopped.
 - **Attach** (Brancher): the PC sees a CD drive or a USB drive and can boot from it.
-- **USB drive mode** (Mode clé USB): the PC sees the whole storage as a drive and manages the files itself. To finish, eject the drive from the PC: the Pi takes over again.
+- **Lend the whole storage** (Prêter tout le stockage au PC): the PC sees it as a drive and copies large images to it. To finish, eject the drive from the PC: the Pi takes over again.
+
+## The virtual USB stick
+
+<img src="../images/web-cle.png" alt="Virtual USB stick attached to the PC">
+
+It passes files between your device and the controlled PC while the KVM and an ISO image stay in service.
+
+1. **Clé USB** page, **Créer la clé** (create): choose a size. The first time, the KVM drops for a few seconds and you may have to log in again.
+2. **Upload** your files, then **Brancher au PC** (attach): a "PIKVM" drive appears on the PC.
+3. Whatever the PC copies to it shows on the page a few seconds after the copy ends. **Download** it (Télécharger) without detaching anything.
+4. To finish, eject the drive from the PC, or press **Débrancher** (detach).
+
+While the stick is attached, only the PC can change it. If you upload a file then, the page offers to detach it for the upload and attaches it again afterwards.
+
+FAT32 is readable everywhere but limited to 4 GB per file. Choose exFAT for larger files. The display can also create, attach and detach the stick, in **Images ISO > Clé USB**.
 
 ## Wi-Fi
 

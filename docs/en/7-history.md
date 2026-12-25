@@ -17,6 +17,7 @@ This project was rebuilt several times. Here is what was tried, what stayed, and
 | 21 and 22 December | Soldered prototype. MicroPython program V3.4: safe shutdown, transfer over the serial link, display drawn by the RP2040 |
 | 23 December | **Fresh start** on a new PiKVM image. Modular interface, Wi-Fi, Settings |
 | 24 December | ISO and USB drive mode, display program 4.0 to 4.4, gauge fix, new KVM, this repository |
+| 25 December | Virtual USB stick, accurate mouse on displays that are not 16:9, KVM on foldable phones, folders and recent images in the KVM |
 
 ## Decisions and lessons
 
@@ -26,7 +27,7 @@ This project was rebuilt several times. Here is what was tried, what stayed, and
 
 **A modular interface rather than one block.** Portable OS replaced much of PiKVM and depended on its version. The current one modifies none of its program files, is removed with one command and accepts independent additions.
 
-**A disk has one owner.** Sharing the same storage between the Pi and the PC risks corrupting it. USB drive mode therefore lends it entirely, then takes it back.
+**A disk has one owner.** Sharing the same storage between the Pi and the PC risks corrupting it. Lending the storage therefore hands it over entirely, then takes it back. The virtual USB stick follows the same rule: only one side writes to it, the other just reads it again.
 
 **The gauge was powering the switched-off device.** Symptoms: lines on the display after shutdown, then an RP2040 stuck at start. No program could fix that: the gauge's I²C resistors were tied to the battery. Removing two resistors solved both faults. [Explanation and repair](1-hardware.md#modifying-the-gauge).
 
@@ -38,12 +39,12 @@ This project was rebuilt several times. Here is what was tried, what stayed, and
 
 - RP2040 program in C and its UF2 files
 - Multiple accounts and detailed permissions
-- PIKVM-SHARE, replaced by USB drive mode
+- PIKVM-SHARE, replaced by the virtual USB stick
 - Fan control, on the schematic but never fitted
 
 ## Ideas for later
 
-- KVM page refinements
+- Remote access through a private network
 - Dedicated PCB with power-path charging
 - GPIO module for a PC's Power and Reset buttons
 - Measuring real battery life

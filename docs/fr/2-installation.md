@@ -63,7 +63,7 @@ Le Pi redémarre tout seul à la fin. L'écran affiche alors l'heure, l'adresse 
 1. Ouvre `https://ADRESSE-DU-PI/` (identifiants d'origine : `admin` / `admin`). Le certificat est créé par le Pi, le navigateur affiche donc un avertissement.
 2. **Change les mots de passe** : celui du web dans **Réglages > PiKVM**, et celui de root avec `rw`, `passwd`, puis `ro` en SSH.
 3. Vérifie l'arrêt : maintiens la molette 3 s et relâche. Tout doit s'éteindre.
-4. Facultatif : dans **ISO**, le bouton **Préparer** active le mode clé USB. **Il efface les images déjà présentes.**
+4. Facultatif : dans **ISO**, le bouton **Préparer** permet de prêter tout le stockage au PC. **Il efface les images et la clé USB virtuelle déjà présentes.**
 
 Pour essayer le KVM, relie le PC en HDMI et en USB, puis ouvre la page **KVM**.
 

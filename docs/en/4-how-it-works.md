@@ -75,13 +75,17 @@ The original text commands remain as well: `ARM32`, `CANCEL32`, `BEGIN32`, `DATA
 | File | Role |
 |---|---|
 | `api.py` | Settings, Wi-Fi, access point, KVM shortcuts |
-| `iso.py`, `exfat.py` | Images, resumable uploads, USB drive mode |
+| `fichiers.py` | Listing, organising and resumable uploads, shared by the images and the stick |
+| `iso.py`, `exfat.py` | Images, download from a link, lending the storage |
+| `cle.py` | Virtual USB stick |
 | `ecran.py`, `ecran_pages.py` | RP2040 link, shutdown, display pages |
 | `voyant.py` | LED colours, user script isolated without privileges |
-| `modules/` | KVM, ISO, Wi-Fi and Settings web pages |
+| `modules/` | KVM, ISO, USB stick, Wi-Fi and Settings web pages |
 | `web/` | Menu, home page, shared components |
 
 Storage belongs either to the Pi or to the PC, never both at once: a disk mounted on both sides would get corrupted.
+
+The virtual USB stick is a fixed-size file (`.cle/cle.img`) in that storage, presented by PiKVM's second USB drive (`otg.devices.drives`). Detached, the Pi mounts it only for the length of an operation. Attached, only the PC writes to it: the Pi reads it again read-only, with a fresh mount, once the PC has stopped writing for two seconds.
 
 ## Where data lives
 
@@ -89,7 +93,8 @@ Storage belongs either to the Pi or to the PC, never both at once: a disk mounte
 |---|---|
 | `/etc/kvmd/portable.json` | Settings, shortcuts, Wi-Fi passwords for QR codes (root only) |
 | `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` | Wi-Fi networks |
-| `/var/lib/kvmd/msd` | ISO images |
+| `/var/lib/kvmd/msd` | ISO images and virtual USB stick |
+| `/etc/kvmd/override.d/0101-portable-cle.yaml` | Enables the second USB drive, written when the stick is created |
 | `/boot/config.txt`, `/boot/cmdline.txt` | Serial port and GPIO17. Originals: `*.avant-portable` |
 
 The card is read-only. The service switches to writable only while saving, which protects it from power loss.

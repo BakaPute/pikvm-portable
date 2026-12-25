@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clé USB</title>
+<link rel="stylesheet" href="/portable/ui.css">
+<link rel="stylesheet" href="/portable/fichiers.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>Clé USB</h1>
+  <div id="usb" class="panel"></div>
+  <div id="job" class="panel" hidden></div>
+  <div id="queue" class="panel" hidden></div>
+  <div id="manage" hidden>
+    <div id="space"></div>
+    <div id="bar">
+      <button id="send" class="main">Envoyer des fichiers</button>
+      <button id="folder">Nouveau dossier</button>
+      <input id="search" type="search" placeholder="Rechercher" aria-label="Rechercher">
+    </div>
+    <nav id="path" aria-label="Dossier"></nav>
+    <div id="files" class="panel"></div>
+    <div id="many" class="panel" hidden></div>
+  </div>
+  <div id="danger" class="tools" hidden>
+    <button id="again">Changer de taille ou de format</button>
+    <button id="erase" class="bad">Supprimer la clé</button>
+  </div>
+  <input id="picker" type="file" multiple hidden>
+  <div id="veil" hidden>Dépose ici pour envoyer</div>
+</main>
+</body>
+</html>

@@ -22,7 +22,7 @@ Quand l'écran est assombri ou éteint, le premier geste le réveille seulement.
 |---|---|
 | Accueil | Heure, adresse, réseau, processeur. QR de la page web et du Wi-Fi |
 | Wi-Fi | Réseaux, saisie du mot de passe, point d'accès |
-| Images ISO | Brancher, éjecter, déplacer, renommer, supprimer, mode clé USB |
+| Images ISO | Brancher, éjecter, déplacer, renommer, supprimer, images récentes, clé USB virtuelle, prêt du stockage |
 | KVM | La molette pilote le PC, envoi de touches, anti-veille |
 | Batterie | Charge, tension, autonomie estimée, arrêt automatique |
 | Système | Processeur, mémoire, température, redémarrages |
@@ -58,8 +58,11 @@ Les outils :
 - **Touches** : clavier du téléphone, Ctrl, Alt, flèches, F1 à F12. Un appui sur Ctrl vaut pour la touche suivante, deux appuis le gardent.
 - **Raccourcis** : combinaisons Windows et Linux, raccourcis personnels, et **Entrer dans le BIOS**, qui envoie une touche en boucle pendant que le PC démarre.
 - **Texte** : tape un texte collé sur le PC. Choisis la disposition du clavier du PC : un BIOS est presque toujours en anglais (US).
-- **ISO** : branche ou éjecte une image sans quitter la page.
+- **ISO** : branche ou éjecte une image sans quitter la page. Les dossiers et les images récentes y sont.
+- **Clé USB** : échange des fichiers avec le PC, voir [plus bas](#la-clé-usb-virtuelle).
 - **Options** : qualité, type de souris, vitesse, réparation du clavier et de la souris.
+
+Si l'écran du PC n'est pas en 16:9, les bandes noires sont retirées et la souris va exactement d'un bord à l'autre. Si la détection se trompe, choisis le format dans **Options > Format de l'écran du PC**.
 
 Si le curseur ne bouge pas dans un BIOS, passe **Options > Type de souris** sur Relative, si ce choix est proposé.
 
@@ -69,7 +72,22 @@ Si le curseur ne bouge pas dans un BIOS, passe **Options > Type de souris** sur 
 
 - **Envoyer** : dépose les fichiers dans la page. Un envoi interrompu reprend où il s'était arrêté.
 - **Brancher** : le PC voit un lecteur CD ou une clé USB et peut démarrer dessus.
-- **Mode clé USB** : le PC voit tout le stockage comme une clé et gère les fichiers lui-même. Pour finir, éjecte la clé depuis le PC : le Pi reprend la main.
+- **Prêter tout le stockage au PC** : il le voit comme une clé et y copie lui-même de grosses images. Pour finir, éjecte la clé depuis le PC : le Pi reprend la main.
+
+## La clé USB virtuelle
+
+<img src="../images/web-cle.png" alt="Clé USB virtuelle branchée au PC">
+
+Elle sert à passer des fichiers entre ton appareil et le PC contrôlé, pendant que le KVM et une image ISO restent en service.
+
+1. Page **Clé USB**, **Créer la clé** : choisis une taille. La première fois, le KVM se coupe quelques secondes et il faut parfois se reconnecter.
+2. **Envoie** tes fichiers, puis **Brancher au PC** : une clé « PIKVM » apparaît sur le PC.
+3. Ce que le PC y copie s'affiche sur la page quelques secondes après la fin de la copie. **Télécharge**-le sans rien débrancher.
+4. Pour finir, éjecte la clé depuis le PC, ou appuie sur **Débrancher**.
+
+Tant que la clé est branchée, seul le PC peut la modifier. Si tu envoies un fichier à ce moment-là, la page propose de la débrancher le temps de l'envoi, puis la rebranche.
+
+FAT32 est lisible partout mais limité à 4 Go par fichier. Choisis exFAT pour de plus gros fichiers. L'écran permet aussi de créer, brancher et débrancher la clé, dans **Images ISO > Clé USB**.
 
 ## Le Wi-Fi
 

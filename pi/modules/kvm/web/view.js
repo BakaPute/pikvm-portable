@@ -1,14 +1,25 @@
 // Place l'image dans la page : ajustement, zoom et suivi du curseur.
 export class View {
   constructor(stage, screen, cursor) {
-    Object.assign(this, {stage, screen, cursor, zoom: 1, panX: 0, panY: 0, width: 16, height: 9, x: 0.5, y: 0.5, top: false});
+    // width, height : partie utile de l'image. frame : image entière reçue.
+    Object.assign(this, {stage, screen, cursor, zoom: 1, panX: 0, panY: 0, width: 16, height: 9, frame: [16, 9], left: 0, up: 0, x: 0.5, y: 0.5, top: false});
     new ResizeObserver(() => this.layout()).observe(stage);
   }
 
-  size(width, height) {
-    this.width = width;
-    this.height = height;
+  size(width, height, zone) {
+    this.frame = [width, height];
+    [this.left, this.up, this.width, this.height] = zone ? [zone.x, zone.y, zone.w, zone.h] : [0, 0, width, height];
+    const place = {left: -this.left / this.width, top: -this.up / this.height, width: width / this.width, height: height / this.height};
+    for (const [name, value] of Object.entries(place)) {
+      this.screen.style.setProperty(`--${name}`, `${value * 100}%`);
+    }
     this.layout();
+  }
+
+  // Pixel de l'image reçue pour une position de 0 à 1 dans la partie utile.
+  pixel(x, y) {
+    const clamp = (v) => Math.max(0, Math.min(1, v));
+    return [Math.round(this.left + clamp(x) * this.width), Math.round(this.up + clamp(y) * this.height)];
   }
 
   get fit() {

@@ -24,6 +24,9 @@
 | Keyboard or mouse stuck | **Options > Réparer** (repair) |
 | Pointer does not move in the BIOS | **Options > Type de souris > Relative**, when offered |
 | Wrong letters in pasted text | **Clavier de la machine contrôlée** (controlled PC keyboard): Anglais US for a BIOS |
+| Mouse offset near the edges | **Options > Format de l'écran du PC** (PC display format) |
+| The virtual USB stick does not appear on the PC | Wait a few seconds, then detach and attach it again. Otherwise, **Options > Réparer** (repair) |
+| The PC offers to repair the virtual USB stick | It was detached without being ejected. Accept, then eject it from the PC next time |
 | Choppy picture | **Options > Économe** (economy), or move closer to the Wi-Fi |
 
 ## Reaching the Pi

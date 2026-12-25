@@ -6,7 +6,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 echo "Scripts"
 bash -n install.sh; bash -n pi/build.sh; bash -n <(sed '/^__ARCHIVE__$/,$d' pi/install.in.sh)
-python3 -m pyflakes pi/[a-df-z]*.py pi/ecran.py pi/ecran_pages.py pi/ecran_texte.py rp2040/construire.py rp2040/faire_uf2.py tests/*.py tests/emulateur/*.py
+python3 -m pyflakes pi/[a-df-z]*.py pi/exfat.py pi/ecran.py pi/ecran_pages.py pi/ecran_texte.py rp2040/construire.py rp2040/faire_uf2.py tests/*.py tests/emulateur/*.py
 find pi -name '*.js' -print0 | while IFS= read -r -d '' file; do node --input-type=module --check < "$file"; done
 
 echo "Fichiers du RP2040 à jour"
@@ -18,7 +18,7 @@ echo "Installateur"
 out=$(mktemp); trap 'rm -f "$out"' EXIT
 bash pi/build.sh "$out"
 list=$(sed '1,/^__ARCHIVE__$/d' "$out" | base64 -d | tar -tz)
-for file in portable/api.py portable/ecran-rp2040.py portable/web/index.html kvm/web/app.js iso/web/app.js wifi/web/app.js reglages/web/app.js; do
+for file in portable/api.py portable/ecran-rp2040.py portable/web/index.html kvm/web/app.js iso/web/app.js cle/web/app.js portable/cle.py wifi/web/app.js reglages/web/app.js; do
 	grep -qx "./$file" <<< "$list" || { echo "Absent de l'installateur : $file"; exit 1; }
 done
 

@@ -5,11 +5,12 @@ const queue = [];
 let running = false;
 let changed = () => {};
 let limit = 0;
+let api = "";
 let lock = null;
 
 export const items = () => queue;
 export const busy = () => queue.some((i) => ["wait", "send", "retry"].includes(i.state));
-export function setup(onchange) { changed = onchange; }
+export function setup(path, onchange) { api = path; changed = onchange; }
 export function setLimit(value) { limit = value; }
 
 export function add(file, dir) {
@@ -27,7 +28,7 @@ export async function stop(item) {
   changed();
   if (id) {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    await post("/iso/drop", {id}).catch(() => {});
+    await post(`${api}/drop`, {id}).catch(() => {});
   }
   changed(true);
 }
@@ -42,7 +43,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function piece(item, offset, blob) {
   return new Promise((resolve, reject) => {
     const xhr = item.xhr = new XMLHttpRequest();
-    xhr.open("POST", `/portable/api/iso/chunk?id=${item.id}&offset=${offset}`);
+    xhr.open("POST", `/portable/api${api}/chunk?id=${item.id}&offset=${offset}`);
     xhr.setRequestHeader("X-Portable", "1");
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.timeout = 180000;
@@ -71,7 +72,7 @@ async function send(item) {
   for (let failures = 0; item.state !== "stop";) {
     try {
       if (!begun) {
-        const answer = await post("/iso/begin", {name, dir, size, stamp: file.lastModified});
+        const answer = await post(`${api}/begin`, {name, dir, size, stamp: file.lastModified});
         item.id = answer.id;
         offset = item.sent = answer.offset;
         item.resumed = offset > 0 && !item.moved;
@@ -94,7 +95,7 @@ async function send(item) {
       }
       if (item.state !== "stop") {
         item.closing = true;
-        await post("/iso/finish", {id: item.id});
+        await post(`${api}/finish`, {id: item.id});
         item.state = "done";
       }
       return;

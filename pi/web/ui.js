@@ -83,3 +83,25 @@ export function askText(title, label, value, okay) {
 
 // Coquille de l'interface : ouvrir ou recharger un autre module.
 export const shell = () => (window.parent !== window ? window.parent.portable : null) || {isOpen: () => false, reload() {}, settings() {}, open() {}};
+
+// ----- Clé USB virtuelle : gestes communs à sa page et au KVM -----
+
+export const cle = {
+  // Renvoie le nouvel état, ou rien si l'utilisateur renonce.
+  async plug(on) {
+    if (on) {
+      return post("/cle/attach", {on: true});
+    }
+    try {
+      return await post("/cle/attach", {on: false});
+    } catch (error) {
+      if (error.offline || !(await ask("Débrancher quand même ?", `${error.message}\n\nForcer revient à arracher une clé : un fichier en cours de copie peut être abîmé.`, "Forcer", true))) {
+        throw error;
+      }
+      return post("/cle/attach", {on: false, force: true});
+    }
+  },
+  download(path) {
+    el("a", {href: `/portable/api/cle/file?path=${encodeURIComponent(path)}`, download: ""}).click();
+  },
+};

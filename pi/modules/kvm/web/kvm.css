@@ -1,5 +1,5 @@
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { display: flex; flex-direction: column; background: #0b0d10; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; padding-bottom: var(--keyboard, 0px); }
+body { display: flex; flex-direction: column; background: #0b0d10; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; display: block; }
 
 #top { flex: none; display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: var(--rail); }
@@ -16,11 +16,22 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #side { display: flex; align-items: center; gap: 2px; }
 #reset-zoom { min-height: 32px; padding: 0 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
 
+/* Clavier du téléphone ouvert sur un écran peu haut (pliable, tablette, couché) :
+   l'image et une rangée de touches, rien d'autre. */
+body.typing { display: flex !important; flex-direction: column; }
+.typing #top, .typing #mouse, .typing #sheet, .typing #hint { display: none !important; }
+.typing #body { flex: 1 1 0; }
+.typing #keys { display: flex; gap: 0; padding: 4px 0; overflow-x: auto; scrollbar-width: none; }
+.typing #keys > div { flex: none; overflow: visible; padding: 0 0 0 6px; }
+.typing #keys button { min-height: 38px; }
+.typing #keys .grab { position: sticky; left: 0; z-index: 1; background: var(--accent); color: #10202a; }
+
 #body { flex: 1; min-height: 0; display: flex; position: relative; }
 #view { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 #stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; outline: none; }
 #screen { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #000; }
-#screen > canvas, #screen > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#picture { position: absolute; inset: 0; overflow: hidden; }
+#picture > * { position: absolute; left: var(--left, 0); top: var(--top, 0); width: var(--width, 100%); height: var(--height, 100%); max-width: none; display: block; pointer-events: none; }
 #stage.live { cursor: none; }
 #stage.arrow { cursor: crosshair; }
 #cursor { position: absolute; width: 0; height: 0; pointer-events: none; }
@@ -55,6 +66,14 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #sheet .files button + button { border-top: 1px solid var(--line); }
 #sheet .files button:hover { background: var(--line); }
 #sheet .files small { display: block; }
+#sheet .files .dir { display: flex; align-items: center; gap: 12px; }
+#sheet .files .dir svg { flex: none; color: var(--accent); }
+#sheet .files .dir small { margin-left: auto; white-space: nowrap; }
+#sheet .files p { padding: 14px; }
+.trail { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-width: 0; }
+.trail button { flex: none; width: 42px; padding: 0; } .trail svg { margin: auto; }
+.trail strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sheet progress { margin: 12px 0; }
 #sheet label.line { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .gestures { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: 15px; }
 .gestures dt { color: var(--muted); } .gestures dd { margin: 0; }
@@ -71,7 +90,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #keys button:active { background: var(--line); }
 #keys button.once { background: #2b6f92; } #keys button.lock { background: var(--accent); color: #10202a; font-weight: 600; }
 #keys svg { margin: auto; }
-#soft { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; }
+#soft { position: fixed; left: 0; top: 0; /* En haut : le navigateur ne fait pas glisser la page pour le montrer */ width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; }
 #toast { bottom: auto; top: 64px; z-index: 20; width: max-content; }
 
 /* Téléphone en hauteur : outils sous le pouce, panneau en bas */

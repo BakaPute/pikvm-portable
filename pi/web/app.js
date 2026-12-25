@@ -265,10 +265,22 @@ window.portable = {
   open(id) {
     location.hash = `#/${id}`;
   },
+  focusMode(on) {
+    document.body.classList.toggle("focus", on);
+  },
   settings(id, values) {
     settings[id] = values;
   },
 };
+
+// Selon le navigateur et l'écran, le clavier du téléphone réduit la page, la
+// recouvre ou la fait glisser. La coquille occupe toujours la partie visible.
+function fit() {
+  const seen = window.visualViewport;
+  const covered = seen && Math.abs(seen.scale - 1) < 0.01 && (innerHeight - seen.height > 1 || seen.offsetTop > 1);
+  document.body.style.height = covered ? `${seen.height}px` : "";
+  document.body.style.transform = covered && seen.offsetTop > 1 ? `translateY(${seen.offsetTop}px)` : "";
+}
 
 function leave() {
   for (const frame of frames.values()) {
@@ -297,6 +309,9 @@ function start() {
     }
   } catch { /* stockage bloqué */ }
   addEventListener("hashchange", route);
+  for (const name of ["resize", "scroll"]) {
+    window.visualViewport?.addEventListener(name, fit);
+  }
   addEventListener("visibilitychange", () => current && notify(current));
   // Dans un cadre, seule la page principale peut capturer Alt+Tab, Ctrl+W…
   document.addEventListener("fullscreenchange", () => {
