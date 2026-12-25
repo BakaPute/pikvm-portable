@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.6'
+VER = b'4.7'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -1096,6 +1096,7 @@ def main(hold, boot_ok, external):
     pressed_at = None
     used = False        # l'appui en cours a déjà servi
     measure = None
+    nap = 0
     page = 8
     drawn = now()
     turned = now()
@@ -1295,8 +1296,9 @@ def main(hold, boot_ok, external):
             token = binascii.hexlify(os.urandom(3))
             emit(b'N' + SEP.join((VER, b'2', token)))
         # --- Mesures et veille ---
-        if measure is None or diff(t, measure) >= 2000:
+        if measure is None or diff(t, measure) >= 2000 or G.asleep != nap:
             measure = t
+            nap = G.asleep
             if oled is None or G.reinit:
                 G.reinit = False
                 init()
@@ -1309,6 +1311,7 @@ def main(hold, boot_ok, external):
                 G.dirty = True
             if G.linked:
                 emit(b'b%d,%d,%d,%d' % b if b else b'b')
+                emit(b'z%d' % nap)  # L'écran dort : le Pi peut se reposer
             low = oled is None or (b is not None and b[1] < 100 and b[2] <= 0)
         # --- Voyant : le Pi donne la couleur, l'animation se fait ici ---
         if diff(t, lit) >= 30:

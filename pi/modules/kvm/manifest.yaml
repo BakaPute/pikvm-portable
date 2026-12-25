@@ -15,4 +15,5 @@ settings:
   - {key: format, label: Format de l'écran du PC, type: select, default: auto, help: "Retire les bandes noires de l'image et recale la souris. À choisir à la main si la détection se trompe", options: [[auto, Détection automatique], [full, Image entière], ["16:10", "16:10"], ["3:2", "3:2"], ["4:3", "4:3"], ["5:4", "5:4"], ["21:9", "21:9"]]}
   - {key: dot, label: Afficher le pointeur local, type: switch, default: true, help: "Un petit repère qui suit ta souris sans attendre l'image"}
   - {key: awake, label: Garder le téléphone allumé, type: switch, default: true, help: "Tant que KVM est affiché"}
+  - {key: idle, label: Mettre la vidéo en pause sans activité, type: select, default: "30", help: "Une page oubliée ouverte vide la batterie. Un geste la relance", options: [["0", Jamais], ["5", Après 5 min], ["15", Après 15 min], ["30", Après 30 min], ["60", Après 1 h]]}
   - {key: atx, label: Boutons d'alimentation du PC, type: switch, default: false, help: "Seulement si les fils Power et Reset de la carte mère sont reliés au Pi"}

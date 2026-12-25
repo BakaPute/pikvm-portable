@@ -151,6 +151,9 @@ class Liaison:
             self.queue.append((kind, body))
             os.write(self.pipe[1], b'.')
 
+    def patience(self):
+        return 0.25 + len(self.current) / 6000 * (1 + self.tries)
+
     def pump(self):
         now = time.monotonic()
         if self.current is None and self.queue:
@@ -160,7 +163,7 @@ class Liaison:
             self.current = b'\x01' + message + seal(message) + b'\n'
             self.tries = 0
             self.sent = 0.0
-        if self.current and now - self.sent > 0.25 + len(self.current) / 6000 * (1 + self.tries):
+        if self.current and now - self.sent > self.patience():
             if self.tries >= 20:
                 self.drop()
                 return
@@ -176,17 +179,26 @@ class Liaison:
     def loop(self):
         buf = b''
         while True:
-            select.select([self.fd, self.pipe[0]], [], [], 0.1)
+            # Dort jusqu'au prochain octet, au prochain envoi ou à la prochaine répétition.
+            rest = max(0.01, self.sent + self.patience() - time.monotonic()) if self.current else 1.0
+            ready = select.select([self.fd, self.pipe[0]], [], [], rest)[0]
+            data = b''
             try:
-                if select.select([self.pipe[0]], [], [], 0)[0]:
+                if self.pipe[0] in ready:
                     os.read(self.pipe[0], 4096)
-                data = os.read(self.fd, 4096)
+                if self.fd in ready:
+                    data = os.read(self.fd, 4096)
+                    if not data:  # Port disparu : sans ça, la boucle tournerait à vide
+                        raise OSError('port série fermé')
             except BlockingIOError:
-                data = b''
+                pass
             buf += data
             while b'\n' in buf:
                 line, buf = buf.split(b'\n', 1)
-                self.line(line)
+                try:
+                    self.line(line)
+                except (ValueError, TypeError, IndexError) as error:  # Un message inattendu ne doit jamais couper la liaison
+                    print('Écran, message ignoré:', line[:40], error, flush=True)
             if len(buf) > 8192:
                 buf = b''
             if self.linked and time.monotonic() - self.heard > 8:
@@ -322,7 +334,7 @@ class Ecran:
         self.recent = collections.deque(maxlen=5)
         self.cards = {}
         self.due = {}
-        self.focus = ''
+        self.focus = 'accueil'
         self.jobs = queue.Queue()
         self.started = None      # Début de l'action en cours
         self.busy_shown = False
@@ -340,6 +352,9 @@ class Ecran:
         self.problem = ''
         self.preview = {}        # Valeurs en cours de réglage
         self.changed = threading.Condition()
+        self.tick = threading.Event()  # Réveille refresh() sans attendre son heure
+        self.asleep = False            # Écran éteint : inutile de préparer ses pages
+        self.signal_read = 0.0
         self.rev = self.frames = 0
         self.level = [None, '']  # Signal Wi-Fi et prise USB, pour le voyant
         self.led_sent = None
@@ -433,6 +448,7 @@ class Ecran:
             return
         # L'écran redit bonjour tant qu'il lui manque ses pages : on renvoie tout.
         self.token = token
+        self.asleep = False
         self.synced = time.monotonic()
         self.led_sent = None
         self.link.drop()
@@ -447,6 +463,9 @@ class Ecran:
             self.link.send('L', b'1')
         for name in self.visible():
             self.jobs.put(('menu', name))
+        self.tick.set()
+        with self.changed:
+            self.changed.notify_all()
 
     def menus_reset(self):
         self.menus = {p.id: (p.title, p.menu) for p in self.pages.values()}
@@ -521,10 +540,12 @@ class Ecran:
         elif kind == b'h':
             self.focus = text[0]
             self.due.pop(text[0], None)
+            self.tick.set()
         elif kind == b'P':
             self.jobs.put(('off',))
         elif kind == b'j':
             self.light_saved = (time.monotonic(), int(text[0]))
+            self.tick.set()
             self.preview['light'] = int(text[0])
             self.bump()
         elif kind == b'k':
@@ -532,7 +553,15 @@ class Ecran:
 
     def on_raw(self, kind, body):
         if kind == b'b':
-            self.gauge(*map(int, body.split(b','))) if body else setattr(self, 'battery', None)
+            if body:
+                self.gauge(*map(int, body.split(b',')[:4]))
+            else:
+                self.battery = None
+        elif kind == b'z':
+            if self.asleep != (body == b'2'):
+                self.asleep = body == b'2'
+                self.due.clear()
+                self.tick.set()
         elif kind == b'm':
             page = int(body[:1])
             self.mirror[page * 128:page * 128 + 128] = base64.b64decode(body[1:])[:128].ljust(128, b'\0')
@@ -707,6 +736,7 @@ class Ecran:
             if job[0] in ('menu', 'live') and any(j == job for j in list(self.jobs.queue)):
                 continue  # La même demande attend déjà plus loin
             self.started = time.monotonic()
+            self.tick.set()
             try:
                 self.execute(*job)
             except Refus as error:
@@ -738,6 +768,7 @@ class Ecran:
             message = row.run(args[2])
             self.send_recent()
             self.due.clear()
+            self.tick.set()
             if isinstance(message, str) and message:
                 self.toast(message)
             elif not self.busy_shown:
@@ -795,13 +826,17 @@ class Ecran:
     def light_led(self):
         load = [0, 0]
         while True:
-            seen = self.rev
+            seen, wait = self.rev, 30.0
             try:
                 c = self.shown()
                 if c['led_mode'] != 'script' or not c['led']:
                     self.script.stop()
                     self.script.error = ''
-                if self.link.linked and c['led']:
+                if not self.link.linked:
+                    wait = 1.0
+                elif c['led'] and not (c['led_sleep'] and self.asleep):
+                    # Une couleur fixe n'a rien à mesurer ; un script est appelé deux fois par seconde.
+                    wait = {'script': 0.5, 'fixe': 30.0}.get(c['led_mode'], 2.0)
                     red, green, blue, effect = self.led_color(c, load)
                     if c['led_swap']:
                         red, green = green, red
@@ -810,42 +845,61 @@ class Ecran:
                     if color != self.led_sent:
                         self.led_sent = color
                         self.link.send('W', color)
+                elif c['led']:
+                    wait = 2.0
             except Exception as error:  # pylint: disable=broad-except
                 print('Voyant:', type(error).__name__, error, flush=True)
             with self.changed:
-                self.changed.wait_for(lambda: self.rev != seen, 0.5)  # pylint: disable=cell-var-from-loop
+                self.changed.wait_for(lambda: self.rev != seen or self.led_sent is None, wait)  # pylint: disable=cell-var-from-loop
             time.sleep(0.03)
 
     def refresh(self):
-        status, beat = None, 0.0
+        """Tient les pages à jour. Dort jusqu'à la prochaine échéance ou un évènement."""
+        beat = 0.0
         while True:
-            time.sleep(0.25)
-            now = time.monotonic()
+            now, wait = time.monotonic(), 2.0
             started = self.started
-            if started and now - started > 0.7 and not self.busy_shown and self.link.linked and not self.stopping:
-                self.busy('Un instant...')
-            if self.light_saved and now - self.light_saved[0] > 3:
-                value, self.light_saved = self.light_saved[1], None
-                self.jobs.put(('light', value))
-            if not self.link.linked:
-                status = None
-                continue
-            if self.mirror_until and now > self.mirror_until:
-                self.mirror_until = 0.0
-                self.link.send('L', b'0')
-            try:
-                if now - beat > 2:
-                    beat = now
-                    status = self.status()
-                    self.link.send('S', status)
-                for name in self.visible():
-                    page = self.pages[name]
-                    every = min(page.every, 2) if name == self.focus else page.every
-                    if now >= self.due.get(name, 0):
-                        self.due[name] = now + every
-                        self.send_card(page)
-            except Exception as error:  # pylint: disable=broad-except
-                print('Écran, page:', type(error).__name__, error, flush=True)
+            if started and not self.busy_shown and not self.stopping:
+                if now - started > 0.7 and self.link.linked:
+                    self.busy('Un instant...')
+                else:
+                    wait = 0.25
+            if self.light_saved:
+                if now - self.light_saved[0] > 3:
+                    value, self.light_saved = self.light_saved[1], None
+                    self.jobs.put(('light', value))
+                else:
+                    wait = min(wait, 1.0)
+            if self.link.linked:
+                if self.mirror_until and now > self.mirror_until:
+                    self.mirror_until = 0.0
+                    self.link.send('L', b'0')
+                resting = self.asleep and not self.mirror_until
+                try:
+                    if now - beat >= (4 if resting else 2):  # Le RP2040 croit la liaison perdue après 6 s
+                        beat = now
+                        self.link.send('S', self.status())
+                    if not resting:
+                        wait = min(wait, self.send_due(now))
+                except Exception as error:  # pylint: disable=broad-except
+                    print('Écran, page:', type(error).__name__, error, flush=True)
+            else:
+                wait = 0.5
+            self.tick.wait(max(0.05, wait))
+            self.tick.clear()
+
+    def send_due(self, now):
+        """Envoie les pages arrivées à échéance. La page regardée passe d'abord, les autres suivent de loin."""
+        nearest = 2.0
+        for name in sorted(self.visible(), key=lambda n: n != self.focus):
+            page = self.pages[name]
+            every = page.every if name == self.focus else max(20, page.every)
+            due = self.due.get(name, 0)
+            if now >= due:
+                self.due[name] = due = now + every
+                self.send_card(page)
+            nearest = min(nearest, due - now)
+        return nearest
 
     def send_card(self, page):
         try:
@@ -862,7 +916,10 @@ class Ecran:
         if self.wifi.hotspot:
             level = 5
         else:
-            signal = rssi = self.signal()
+            if time.monotonic() - self.signal_read > 6 or self.level[0] is None:
+                self.signal_read = time.monotonic()
+                self.level[0] = self.signal()
+            signal = rssi = self.level[0]
             if signal is not None:
                 level = 4 if signal > -56 else 3 if signal > -67 else 2 if signal > -76 else 1
         mode = self.iso.mode()[0]
@@ -895,7 +952,7 @@ class Ecran:
         fd = self.link.fd
         while self.link.fd == fd:
             if self.paused.is_set() or self.link.linked:
-                time.sleep(0.2)
+                time.sleep(1)
                 gesture = Geste()
                 continue
             now = time.monotonic()

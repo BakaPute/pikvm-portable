@@ -11,6 +11,9 @@ Lire d'abord [docs/fr/4-fonctionnement.md](docs/fr/4-fonctionnement.md) et [docs
 - Un seul programme ouvre `/dev/ttyAMA0` : `portable-api`.
 - Le stockage des images n'est jamais monté par le Pi et prêté au PC en même temps. La clé USB virtuelle branchée au PC n'est jamais montée en écriture par le Pi.
 
+- Tout nouveau message du RP2040 utilise une lettre nouvelle : une version plus ancienne du service doit pouvoir l'ignorer. Ne jamais ajouter de champ à un message existant.
+- Le chargeur `rp2040/main.py` parle encore l'ancien protocole `PING3X`. C'est le secours si l'application plante : garder `watch_legacy` dans `pi/ecran.py`.
+
 ## Travail
 
 - Avant de publier : `bash tests/verifier.sh`. Après un changement dans `rp2040/` : `python3 rp2040/faire_uf2.py`, puis `python3 tests/emulateur/essai.py`.

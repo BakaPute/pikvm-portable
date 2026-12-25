@@ -1,7 +1,7 @@
 """Outils partagés par les services de l'interface Portable."""
 import contextlib
 import fcntl
-import http.client
+import sys
 import os
 import socket
 import subprocess
@@ -9,6 +9,12 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+# Tout passe par des sockets locaux : sans ssl, http.client prend moins de mémoire.
+sys.modules.setdefault('ssl', None)
+import http.client  # noqa: E402  pylint: disable=wrong-import-position
+if sys.modules['ssl'] is None:
+    del sys.modules['ssl']
 
 RUN = Path('/run/portable')
 KVMD = '/run/kvmd/kvmd.sock'

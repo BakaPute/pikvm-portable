@@ -8,6 +8,7 @@ import contextlib
 import os
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -83,6 +84,7 @@ class Cle(Fichiers):
         self.cache = None        # Dernière liste lue, avec sa marque
         self.mark = None         # Date d'écriture du fichier, et moment où elle a changé
         self.changed = -60.0
+        self.nudge = threading.Event()  # Surveillance plus serrée dès que la clé sert
 
     def routes(self):
         return {**super().routes(), '/create': self.create, '/erase': self.erase, '/attach': self.attach}
@@ -290,6 +292,7 @@ class Cle(Fichiers):
                     self.on = True  # Avant l'ouverture : le stockage ne doit plus repasser en lecture seule
                     self.set('file', str(self.image))
                 need(self.attached(), '')
+                self.nudge.set()
             except (OSError, Refus) as error:
                 self.on = False
                 raise Refus(str(error) or "La prise USB n'a pas accepté la clé. Rien n'a été changé.") from error
@@ -475,4 +478,5 @@ class Cle(Fichiers):
                 print('Clé:', error, flush=True)
             except Exception as error:  # pylint: disable=broad-except
                 print('Clé:', type(error).__name__, error, flush=True)
-            time.sleep(2)
+            self.nudge.wait(2 if self.on or self.opened or not BOOTED.exists() else 6)
+            self.nudge.clear()

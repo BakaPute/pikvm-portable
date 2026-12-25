@@ -12,7 +12,7 @@ export class Pointer {
       stage.addEventListener(name, (ev) => this[work](ev), {passive: false});
     }
     stage.addEventListener("contextmenu", (ev) => ev.preventDefault());
-    setInterval(() => this.flush(), 12);
+    this.last = 0; // Dernier envoi : jamais plus d'un toutes les 12 ms
   }
 
   get absolute() {
@@ -21,10 +21,23 @@ export class Pointer {
 
   // --- Vers le PC ---
 
+  // Le premier mouvement part tout de suite, les suivants sont regroupés.
+  soon() {
+    if (!this.timer) {
+      const rest = 12 - (performance.now() - this.last);
+      if (rest <= 0 && !this.link.late) {
+        this.flush();
+      } else {
+        this.timer = setTimeout(() => { this.timer = 0; this.soon(); }, Math.max(4, rest));
+      }
+    }
+  }
+
   flush() {
     if ((!this.plan && !this.relX && !this.relY) || this.link.late) {
       return;
     }
+    this.last = performance.now();
     if (this.plan) {
       if (this.plan.join() !== this.sent) {
         this.sent = this.plan.join();
@@ -41,6 +54,7 @@ export class Pointer {
   go(x, y, follow) {
     this.view.point(x, y, follow);
     this.plan = [this.view.x, this.view.y];
+    this.soon();
   }
 
   button(name, state) {
@@ -122,6 +136,7 @@ export class Pointer {
     } else if (this.captured) {
       this.relX += ev.movementX;
       this.relY += ev.movementY;
+      this.soon();
     }
   }
 
@@ -260,6 +275,7 @@ export class Pointer {
     } else {
       this.relX += dx * factor / this.view.scale * 0.6;
       this.relY += dy * factor / this.view.scale * 0.6;
+      this.soon();
     }
   }
 

@@ -350,7 +350,7 @@ class Suivi:
         self.ecran.eco = self.eco
         due = 0.0
         while True:
-            time.sleep(2)
+            time.sleep(5)
             try:
                 if self.ecran.stopping or not self.ecran.link.linked or not self.ecran.battery:
                     continue

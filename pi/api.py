@@ -4,6 +4,7 @@
 Écoute sur un socket Unix réservé à nginx, derrière la connexion PiKVM.
 """
 import contextlib
+import functools
 import grp
 import hashlib
 import json
@@ -19,15 +20,16 @@ import threading
 import time
 import types
 import zoneinfo
-from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qsl, quote
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cle import Cle  # noqa: E402
+# commun d'abord : il évite de charger ssl.
 from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # noqa: E402
+from http.server import BaseHTTPRequestHandler  # noqa: E402
+from cle import Cle  # noqa: E402
 from ecran import Ecran  # noqa: E402
 from iso import Iso  # noqa: E402
 from maj import Maj  # noqa: E402
@@ -47,7 +49,8 @@ HOTSPOT_NET = '05-portable-hotspot.network'
 LOCALTIME = Path('/etc/localtime')
 HOSTNAME = Path('/etc/hostname')
 CONFIRM = 300  # secondes pour confirmer un nouveau réseau
-SERVICES = {'webterm': 'kvmd-webterm.service', 'vnc': 'kvmd-vnc.service'}
+SERVICES = {'webterm': 'kvmd-webterm.service', 'vnc': 'kvmd-vnc.service', 'janus': 'kvmd-janus.service'}
+YAML = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)  # Cinq fois plus rapide quand il existe
 BUILTIN = {'webterm': {'name': 'Terminal', 'settings': [
     {'key': 'fontSize', 'label': 'Taille du texte', 'type': 'number', 'min': 10, 'max': 28, 'default': 15, 'unit': 'px'},
     {'key': 'theme', 'label': 'Couleurs', 'type': 'select', 'default': 'portable', 'options': [
@@ -61,20 +64,34 @@ BUILTIN = {'webterm': {'name': 'Terminal', 'settings': [
 
 # ===== Réglages des modules =====
 
+KEPT = [None, {}]  # Marque du fichier, contenu
+
+
 def store():
+    """Réglages enregistrés, relus seulement si le fichier a changé. À ne pas modifier."""
     try:
-        return json.loads(STORE.read_text())
+        info = STORE.stat()
+        mark = info.st_ino, info.st_mtime_ns, info.st_size
+        if KEPT[0] != mark:
+            KEPT[:] = [mark, json.loads(STORE.read_text())]
+        return KEPT[1]
     except (OSError, ValueError):
         return {}
 
 
 def save_store(key, value):
     with WRITE:
-        saved = store()
-        if saved.get(key) != value:
-            saved[key] = value
+        if store().get(key) != value:
             with writable():
-                write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
+                write(STORE, json.dumps({**store(), key: value}, indent=1, ensure_ascii=False), 0o600)
+
+
+def module_values(module):
+    """Valeurs d'un seul module, pour les lectures fréquentes."""
+    fields_ = schemas().get(module, {}).get('settings', [])
+    values = {f['key']: f.get('default') for f in fields_}
+    values.update({k: v for k, v in store().get('modules', {}).get(module, {}).items() if k in values})
+    return values
 
 
 SCHEMAS = [None, {}]
@@ -92,7 +109,7 @@ def read_schemas():
     result = json.loads(json.dumps(BUILTIN))
     for path in sorted(EXTRAS.glob('*/manifest.yaml')):
         try:
-            data = yaml.safe_load(path.read_text())
+            data = yaml.load(path.read_text(), Loader=YAML)
             fields = [f for f in data.get('settings') or [] if isinstance(f, dict) and f.get('key') and f.get('type')]
             if fields:
                 module = re.sub(r'[^a-zA-Z0-9_]+', '_', path.parent.name)
@@ -134,10 +151,8 @@ def set_module(data):
     need(field, 'Réglage inconnu')
     check_value(field, value)
     with WRITE:
-        saved = store()
-        saved.setdefault('modules', {}).setdefault(module, {})[key] = value
-        with writable():
-            write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
+        kept = store().get('modules', {})
+        save_store('modules', {**kept, module: {**kept.get(module, {}), key: value}})
     return modules()[module]
 
 
@@ -168,10 +183,15 @@ def set_macros(data):
 
 # ===== Système =====
 
-def unit_state(unit):
-    if run('systemctl', 'cat', unit).returncode:
-        return None
-    return run('systemctl', 'is-enabled', unit).stdout.strip() == 'enabled'
+def services():
+    """{nom: activé} pour les services présents, en une seule commande."""
+    found = {}
+    for block in run('systemctl', 'show', '-p', 'Id,LoadState,UnitFileState', *SERVICES.values()).stdout.split('\n\n'):
+        unit = fields(block)
+        name = next((k for k, v in SERVICES.items() if v == unit.get('Id')), None)
+        if name and unit.get('LoadState') not in ('not-found', None):
+            found[name] = unit.get('UnitFileState') == 'enabled'
+    return found
 
 
 def regdom():
@@ -201,16 +221,24 @@ def video():
         return {}
 
 
+@functools.lru_cache
+def zones():
+    return ['UTC', *(z for z in zoneinfo.available_timezones() if '/' in z and not z.startswith(('Etc/', 'posix/', 'right/')))]
+
+
+@functools.lru_cache
+def kvmd_version():
+    return run('pacman', '-Q', 'kvmd').stdout.strip().removeprefix('kvmd ') if shutil.which('pacman') else ''
+
+
 def system():
     try:
         zone = str(LOCALTIME.resolve()).split('/zoneinfo/')[1]
     except (IndexError, OSError):
         zone = 'UTC'
     return {'hostname': socket.gethostname(), 'timezone': zone,
-            'timezones': sorted({zone} | {z for z in zoneinfo.available_timezones() if '/' in z and not z.startswith(('Etc/', 'posix/', 'right/'))} | {'UTC'}),
-            'services': {k: v for k, v in ((k, unit_state(u)) for k, u in SERVICES.items()) if v is not None},
-            'regdom': regdom(), 'power_save': power_save(), 'video': video(),
-            'kvmd': run('pacman', '-Q', 'kvmd').stdout.strip().removeprefix('kvmd ') if shutil.which('pacman') else ''}
+            'timezones': sorted({zone, *zones()}), 'services': services(),
+            'regdom': regdom(), 'power_save': power_save(), 'video': video(), 'kvmd': kvmd_version()}
 
 
 def set_system(data):
@@ -244,11 +272,7 @@ def set_system(data):
     elif 'power_save' in data:
         need(isinstance(data['power_save'], bool) and power_save() is not None, 'Réglage indisponible')
         set_power_save(data['power_save'])
-        with WRITE:
-            saved = store()
-            saved['power_save'] = data['power_save']
-            with writable():
-                write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
+        save_store('power_save', data['power_save'])
     else:
         raise Refus('Réglage inconnu')
     return system()
@@ -801,8 +825,8 @@ EmitRouter=no
 
 
 WIFI = Wifi()
-ISO = Iso(lambda: modules().get('iso', {}).get('values', {}), lambda names: save_store('iso_recent', names), store().get('iso_recent') or [])
-CLE = ISO.cle = Cle(lambda: modules().get('cle', {}).get('values', {}), ISO)
+ISO = Iso(lambda: module_values('iso'), lambda names: save_store('iso_recent', names), store().get('iso_recent') or [])
+CLE = ISO.cle = Cle(lambda: module_values('cle'), ISO)
 STORAGE = {'/iso': ISO, '/cle': CLE}
 ECRAN = Ecran(WIFI, ISO, store, save_store)
 
@@ -817,7 +841,7 @@ def ready_to_update():
 
 
 ECRAN.set_module = set_module
-SUIVI = ECRAN.suivi = Suivi(ECRAN, lambda: modules().get('batterie', {}).get('values', {}), power_save, set_power_save)
+SUIVI = ECRAN.suivi = Suivi(ECRAN, lambda: module_values('batterie'), power_save, set_power_save)
 MAJ = ECRAN.maj = Maj(ready_to_update, ECRAN)
 BACKUP = Sauvegarde(types.SimpleNamespace(
     store=store, save_store=save_store, schemas=schemas, modules=modules, check_value=check_value, system=system, set_system=set_system,
@@ -935,7 +959,7 @@ def main():
     ECRAN.start()
     MAJ.recover()
     threading.Thread(target=SUIVI.watch, daemon=True).start()
-    server.serve_forever()
+    server.serve_forever(poll_interval=None)  # Dort jusqu'à la prochaine demande
 
 
 if __name__ == '__main__':

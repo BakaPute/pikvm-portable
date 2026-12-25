@@ -104,7 +104,8 @@ function pi() {
     ...updateSection(),
     ...section("Services",
       service("webterm", "Terminal web", "Désactivé, il disparaît du menu"),
-      service("vnc", "Accès VNC", "Pour un logiciel VNC, avec les identifiants PiKVM")),
+      service("vnc", "Accès VNC", "Pour un logiciel VNC, avec les identifiants PiKVM"),
+      service("janus", "Vidéo WebRTC", "Sert seulement à l'interface d'origine de PiKVM. La page KVM ne s'en sert pas : l'arrêter libère de la mémoire")),
     ...section("Mot de passe web", passForm),
     ...backupSection(),
     ...section("Dépannage",
@@ -654,15 +655,23 @@ function draw() {
   const list = tabs();
   const active = list.find(([id]) => id === current) || list[0];
   current = active[0];
-  $("tabs").replaceChildren(...list.map(([id, name]) => el("button", {role: "tab", ariaSelected: String(id === current), textContent: name, onclick: () => { current = id; load(); }})));
+  $("tabs").replaceChildren(...list.map(([id, name]) => el("button", {role: "tab", ariaSelected: String(id === current), textContent: name, onclick: () => { current = id; draw(); load(); }})));
   $("page").replaceChildren(...active[2]());
 }
 
 async function load() {
   try {
-    state = await get("/state");
-    draw();
+    const next = await get("/state");
+    // L'onglet est déjà affiché : on ne le refait que si quelque chose a changé ailleurs.
+    if (!state || (JSON.stringify(next) !== JSON.stringify(state) && !$("page").contains(document.activeElement))) {
+      state = next;
+      draw();
+    }
   } catch (error) {
+    if (state) {
+      toast(error.message, true);
+      return;
+    }
     $("page").replaceChildren(el("p", {className: "notice bad", textContent: error.message}), el("button", {textContent: "Réessayer", onclick: load}));
   }
 }

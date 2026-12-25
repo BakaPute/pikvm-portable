@@ -3,7 +3,12 @@ export class View {
   constructor(stage, screen, cursor) {
     // width, height : partie utile de l'image. frame : image entière reçue.
     Object.assign(this, {stage, screen, cursor, zoom: 1, panX: 0, panY: 0, width: 16, height: 9, frame: [16, 9], left: 0, up: 0, x: 0.5, y: 0.5, top: false});
-    new ResizeObserver(() => this.layout()).observe(stage);
+    this.measure();
+    new ResizeObserver(() => { this.measure(); this.layout(); }).observe(stage);
+  }
+
+  measure() { // Lu une fois par changement de taille, pas à chaque mouvement
+    this.room = [this.stage.clientWidth, this.stage.clientHeight];
   }
 
   size(width, height, zone) {
@@ -23,7 +28,7 @@ export class View {
   }
 
   get fit() {
-    return Math.min(this.stage.clientWidth / this.width, this.stage.clientHeight / this.height) || 1;
+    return Math.min(this.room[0] / this.width, this.room[1] / this.height) || 1;
   }
 
   get scale() { // Pixels de la page par pixel du PC
@@ -31,20 +36,24 @@ export class View {
   }
 
   layout() {
-    const [W, H] = [this.stage.clientWidth, this.stage.clientHeight];
+    const [W, H] = this.room;
     const [w, h] = [this.width * this.scale, this.height * this.scale];
     const place = (room, size, pan, start) => (size <= room ? (start ? 0 : (room - size) / 2) : Math.max(room - size, Math.min(0, pan)));
     this.panX = place(W, w, this.panX, false);
     this.panY = place(H, h, this.panY, this.top);
-    this.screen.style.width = `${w}px`;
-    this.screen.style.height = `${h}px`;
-    this.screen.style.transform = `translate(${this.panX}px, ${this.panY}px)`;
-    this.cursor.style.left = `${this.x * 100}%`;
-    this.cursor.style.top = `${this.y * 100}%`;
+    // Déplacer la souris ne doit pas refaire la mise en page : seul ce qui change est écrit.
+    const where = `${w}|${h}|${this.panX}|${this.panY}`;
+    if (where !== this.placed) {
+      this.placed = where;
+      this.screen.style.width = `${w}px`;
+      this.screen.style.height = `${h}px`;
+      this.screen.style.transform = `translate(${this.panX}px, ${this.panY}px)`;
+    }
+    this.cursor.style.transform = `translate(${this.x * w}px, ${this.y * h}px)`;
   }
 
   // Zoome en gardant le même endroit sous les doigts.
-  zoomTo(zoom, x = this.stage.clientWidth / 2, y = this.stage.clientHeight / 2) {
+  zoomTo(zoom, x = this.room[0] / 2, y = this.room[1] / 2) {
     const next = Math.max(1, Math.min(8, zoom));
     const ratio = next / this.zoom;
     this.panX = x - (x - this.panX) * ratio;
@@ -73,8 +82,8 @@ export class View {
         const spot = pan + at * size;
         return spot < margin ? pan + margin - spot : spot > room - margin ? pan - (spot - room + margin) : pan;
       };
-      this.panX = keep(this.stage.clientWidth, this.width * this.scale, this.panX, this.x);
-      this.panY = keep(this.stage.clientHeight, this.height * this.scale, this.panY, this.y);
+      this.panX = keep(this.room[0], this.width * this.scale, this.panX, this.x);
+      this.panY = keep(this.room[1], this.height * this.scale, this.panY, this.y);
     }
     this.layout();
   }
