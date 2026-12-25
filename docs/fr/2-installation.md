@@ -73,6 +73,12 @@ Dans **Réglages > PiKVM > Mise à jour**, ou sur l'écran dans **Système > Mis
 
 Relancer la commande de l'étape 3 fait la même chose à la main. Il faut alors mettre l'écran à jour dans **Réglages > Écran**.
 
+## Sauvegarder les réglages
+
+**Réglages > PiKVM > Sauvegarde des réglages** télécharge un fichier avec les réglages des modules et de l'écran, les raccourcis, le nom du Pi, l'historique de la batterie, et le Wi-Fi si tu donnes un mot de passe au fichier. Il est alors chiffré.
+
+Après une réinstallation, **Choisir un fichier** au même endroit remet ce que tu coches. Les réseaux Wi-Fi déjà connus du Pi ne sont pas touchés. Le mot de passe de la page web, les images ISO et le contenu de la clé USB ne sont pas dans le fichier.
+
 ## Tout retirer
 
 ```

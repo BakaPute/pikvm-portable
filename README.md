@@ -79,6 +79,7 @@ docs/          guides en français et en anglais
 | Envoi et branchement d'images ISO | Partiel | ✅ |
 | Clé USB virtuelle | ✅ | ✅ |
 | Mise à jour depuis l'appareil | À confirmer | ✅ |
+| Sauvegarde des réglages | À confirmer | ✅ |
 | Prêt du stockage au PC, point d'accès Wi-Fi | À confirmer | ✅ |
 | Fichier `.uf2` sur un RP2040 neuf | À confirmer | ✅ |
 | `install.sh` sur une carte PiKVM neuve | À confirmer | ✅ |

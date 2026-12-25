@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import zoneinfo
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -30,6 +31,7 @@ from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # no
 from ecran import Ecran  # noqa: E402
 from iso import Iso  # noqa: E402
 from maj import Maj  # noqa: E402
+from sauvegarde import Sauvegarde  # noqa: E402
 from suivi import Suivi  # noqa: E402
 
 IFACE = 'wlan0'
@@ -817,6 +819,9 @@ def ready_to_update():
 ECRAN.set_module = set_module
 SUIVI = ECRAN.suivi = Suivi(ECRAN, lambda: modules().get('batterie', {}).get('values', {}), power_save, set_power_save)
 MAJ = ECRAN.maj = Maj(ready_to_update, ECRAN)
+BACKUP = Sauvegarde(types.SimpleNamespace(
+    store=store, save_store=save_store, schemas=schemas, modules=modules, check_value=check_value, system=system, set_system=set_system,
+    set_video=set_video, set_macros=set_macros, wifi=WIFI, wifi_file=CONF, ecran=ECRAN, battery=SUIVI, maj=MAJ))
 GET = {'/kvm/macros': macros, '/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
        '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/cle': CLE.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen, '/maj': MAJ.state,
        '/batterie': SUIVI.state, '/batterie/bref': SUIVI.brief}
@@ -827,7 +832,8 @@ POST = {'/kvm/macros': set_macros, '/module': set_module, '/system': set_system,
         '/ecran/set': ECRAN.set, '/ecran/pages': ECRAN.set_pages, '/ecran/update': ECRAN.update, '/ecran/move': ECRAN.inject,
         '/ecran/live': ECRAN.live, '/ecran/watch': ECRAN.watch, '/ecran/script': ECRAN.set_script,
         '/maj/check': MAJ.check, '/maj/start': MAJ.start,
-        '/batterie/eco': SUIVI.choose, '/batterie/clear': SUIVI.clear}
+        '/batterie/eco': SUIVI.choose, '/batterie/clear': SUIVI.clear,
+        '/sauvegarde/export': BACKUP.export, '/sauvegarde/read': BACKUP.read, '/sauvegarde/restore': BACKUP.restore}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -893,7 +899,7 @@ class Handler(BaseHTTPRequestHandler):
         call = POST.get(self.path)
         size = self.headers.get('Content-Length', '')
         # L'en-tête X-Portable empêche un autre site d'envoyer une commande.
-        if not call or self.headers.get('X-Portable') != '1' or not size.isdigit() or int(size) > 262144:
+        if not call or self.headers.get('X-Portable') != '1' or not size.isdigit() or int(size) > (1 << 20 if path.startswith('/sauvegarde/') else 262144):
             self.answer(400, {'ok': False, 'error': 'Demande invalide'})
             return
         try:

@@ -106,6 +106,7 @@ function pi() {
       service("webterm", "Terminal web", "Désactivé, il disparaît du menu"),
       service("vnc", "Accès VNC", "Pour un logiciel VNC, avec les identifiants PiKVM")),
     ...section("Mot de passe web", passForm),
+    ...backupSection(),
     ...section("Dépannage",
       row("Redémarrer le service KVM", "Coupe la vidéo et le clavier quelques secondes, le Pi reste allumé",
         el("button", {textContent: "Redémarrer KVM", onclick: () => run("restart-kvmd", "Redémarrer le service KVM ?", "La session en cours sera coupée pendant une minute environ. Un envoi d'image en cours serait perdu.", "Redémarrer KVM")})),
@@ -113,6 +114,97 @@ function pi() {
         el("button", {className: "bad", textContent: "Redémarrer le Pi", onclick: () => run("reboot", "Redémarrer le Pi ?", "Tu perds l'accès pendant environ deux minutes. S'il ne revient pas, il faudra être sur place.", "Redémarrer le Pi")}))),
     s.kvmd ? el("p", {className: "muted", style: "margin-top:20px", textContent: `PiKVM ${s.kvmd}`}) : "",
   ];
+}
+
+// Un fichier à garder, à remettre après une réinstallation.
+function backupSection() {
+  const save = () => {
+    const pass = el("input", {type: "password", autocomplete: "new-password", minLength: 8, maxLength: 200});
+    const again = el("input", {type: "password", autocomplete: "new-password", maxLength: 200});
+    const box = el("dialog", {}, el("form", {className: "plain", onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (pass.value !== again.value) {
+        toast("Les deux mots de passe sont différents", true);
+        return;
+      }
+      ev.submitter.disabled = true;
+      try {
+        const file = await post("/sauvegarde/export", {password: pass.value});
+        const url = URL.createObjectURL(new Blob([JSON.stringify(file)], {type: "application/json"}));
+        const day = new Date(file.date * 1000);
+        const two = (n) => String(n).padStart(2, "0");
+        el("a", {href: url, download: `Sauvegarde ${file.name} ${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.json`}).click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        toast("Sauvegarde téléchargée");
+        box.close();
+      } catch (error) {
+        toast(error.message, true);
+        ev.submitter.disabled = false;
+      }
+    }}, el("h2", {textContent: "Sauvegarder les réglages"}),
+    el("p", {className: "muted", textContent: "Avec un mot de passe, le fichier est chiffré et contient aussi tes réseaux Wi-Fi. Sans mot de passe, le Wi-Fi n'y est pas."}),
+    el("label", {}, "Mot de passe du fichier (facultatif)", pass), el("label", {}, "Encore une fois", again),
+    el("p", {className: "muted", textContent: "Garde-le bien : sans lui, le fichier est inutilisable."}),
+    el("div", {className: "tools"}, el("button", {type: "button", textContent: "Annuler", onclick: () => box.close()}), el("button", {className: "main", textContent: "Télécharger"}))));
+    box.onclose = () => box.remove();
+    document.body.append(box);
+    box.showModal();
+  };
+  const picker = el("input", {type: "file", accept: ".json,application/json", hidden: true, ariaLabel: "Fichier de sauvegarde"});
+  picker.onchange = async () => {
+    const [chosen] = picker.files;
+    picker.value = "";
+    try {
+      const file = await chosen.text().then(JSON.parse).catch(() => { throw new Error("Ce n'est pas une sauvegarde de PiKVM Portable"); });
+      restore(file);
+    } catch (error) {
+      toast(error.message, true);
+    }
+  };
+  return [...section("Sauvegarde des réglages",
+    row("Télécharger une sauvegarde", "Modules, écran, voyant, raccourcis, nom du Pi, historique de la batterie et Wi-Fi. Pas les images ISO ni le contenu de la clé USB", el("button", {textContent: "Sauvegarder", onclick: save})),
+    row("Remettre une sauvegarde", "Par exemple après une réinstallation. Tu choisis ce qui est repris", el("button", {textContent: "Choisir un fichier", onclick: () => picker.click()}))), picker];
+}
+
+function restore(file) {
+  const box = el("dialog");
+  const cancel = () => el("button", {type: "button", textContent: "Annuler", onclick: () => box.close()});
+  let password = "";
+  const choose = async () => {
+    const found = await post("/sauvegarde/read", {file, password});
+    const checks = found.sections.map((s) => [s.id, el("input", {type: "checkbox", className: "switch", checked: true, ariaLabel: s.label}), s]);
+    const go = el("button", {className: "main", textContent: "Remettre", onclick: async () => {
+      go.disabled = true;
+      go.textContent = "En cours…";
+      try {
+        const {results} = await post("/sauvegarde/restore", {file, password, sections: checks.filter(([, input]) => input.checked).map(([id]) => id)});
+        box.replaceChildren(el("h2", {textContent: results.every((r) => r.ok) ? "Réglages remis" : "Remis en partie"}),
+          el("div", {className: "panel", style: "margin-top:14px"}, ...results.map((r) => row(`${r.ok ? "✓" : "✗"} ${r.label}`, r.text))),
+          el("div", {className: "tools"}, el("button", {className: "main", textContent: "Recharger la page", onclick: () => (window.top || window).location.reload()})));
+      } catch (error) {
+        toast(error.message, true);
+        go.disabled = false;
+        go.textContent = "Remettre";
+      }
+    }});
+    box.replaceChildren(el("h2", {textContent: "Remettre cette sauvegarde ?"}),
+      el("p", {className: "muted", textContent: `« ${found.name} », du ${new Date(found.date * 1000).toLocaleString("fr-FR", {dateStyle: "long", timeStyle: "short"})}. Les réglages choisis remplacent ceux du Pi.`}),
+      el("div", {className: "panel", style: "margin-top:14px"}, ...checks.map(([, input, s]) => row(s.label, s.detail, input))),
+      el("div", {className: "tools"}, cancel(), go));
+  };
+  const unlock = () => {
+    const input = el("input", {type: "password", required: true, autocomplete: "off"});
+    box.replaceChildren(el("form", {className: "plain", onsubmit: async (ev) => {
+      ev.preventDefault();
+      ev.submitter.disabled = true;
+      password = input.value;
+      await choose().catch((error) => { toast(error.message, true); ev.submitter.disabled = false; });
+    }}, el("h2", {textContent: "Sauvegarde protégée"}), el("label", {}, "Mot de passe du fichier", input), el("div", {className: "tools"}, cancel(), el("button", {className: "main", textContent: "Ouvrir"}))));
+    input.focus();
+  };
+  box.onclose = () => box.remove();
+  document.body.append(box);
+  (file.locked ? Promise.resolve(unlock()) : choose()).then(() => box.isConnected && !box.open && box.showModal(), (error) => { box.remove(); toast(error.message, true); });
 }
 
 // Cherche la version publiée sur GitHub et l'installe, écran compris.
