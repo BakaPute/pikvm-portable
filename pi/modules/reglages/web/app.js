@@ -317,9 +317,9 @@ function screenPage(s, holder) {
     };
     const draw = () => list.replaceChildren(...pages.map((p, i) => {
       const step = (n) => () => { const next = [...pages]; [next[i], next[i + n]] = [next[i + n], next[i]]; store(next); };
-      return el("div", {className: "row"}, el("div", {className: "grow"}, el("strong", {textContent: p.name}), i === 0 && p.visible ? el("small", {textContent: "Affichée au démarrage"}) : null),
-        el("div", {className: "tools"},
-          el("button", {className: "icon", textContent: "↑", ariaLabel: `Monter ${p.name}`, disabled: i === 0, onclick: step(-1)}),
+      return el("div", {className: "row"}, el("div", {className: "grow"}, el("strong", {textContent: p.name}), i === 0 ? el("small", {textContent: "Toujours là. Un clic sur la molette ouvre les autres pages"}) : null),
+        i === 0 ? null : el("div", {className: "tools"},
+          el("button", {className: "icon", textContent: "↑", ariaLabel: `Monter ${p.name}`, disabled: i === 1, onclick: step(-1)}),
           el("button", {className: "icon", textContent: "↓", ariaLabel: `Descendre ${p.name}`, disabled: i === pages.length - 1, onclick: step(1)}),
           el("input", {type: "checkbox", className: "switch", checked: p.visible, ariaLabel: `Afficher ${p.name}`, onchange: () => store(pages.map((o) => (o === p ? {...o, visible: !o.visible} : o)))})));
     }));
@@ -346,6 +346,7 @@ function screenPage(s, holder) {
       link("rotate", toggle("Écran retourné", "Si le boîtier est monté à l'envers", c.rotate, set("rotate")))),
     ...ledPage(s, set, link, updates),
     ...section("Molette",
+      link("home", choice("Revenir à l'accueil après", "Sans geste sur les pages. Le décompte s'affiche en bas à droite. Ne joue pas dans les menus", String(c.home), [["0", "Jamais"], ["5", "5 s"], ["10", "10 s"], ["20", "20 s"], ["30", "30 s"], ["60", "1 min"]], number("home"))),
       link("reverse", toggle("Sens inversé", "", c.reverse, set("reverse"))),
       link("speed", choice("Accélération des réglages", "Plus tu tournes vite, plus la valeur avance : de 1, 5 ou 10", String(c.speed), [["0", "Aucune, toujours de 1"], ["1", "Calme, il faut tourner très vite"], ["2", "Normale"], ["3", "Rapide"]], number("speed"))),
       choice("Sensibilité", "Change-la s'il faut deux crans pour avancer d'une ligne, ou si un cran en saute une", String(c.steps), [["4", "Normale"], ["2", "Double"]], number("steps")))]),

@@ -130,7 +130,7 @@ def pages(ui):
 
     def help_text():
         ui.show("Mode d'emploi", [
-            'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour',
+            'Accueil, clic : pages', 'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour',
             'Tourner vite : par 10', 'Appui 3 s : éteindre', '',
             'Appuyer + tourner :', ' accueil : luminosité', ' liste : sauter de 4', ' saisie : abc/ABC/123', '',
             'Saisie, appui 0,5 s :', ' efface une lettre', 'Réglage, appui 0,5 s :', ' annule', 'QR : clic = inverser'])
@@ -470,7 +470,7 @@ def pages(ui):
                 hidden = [p for p in ui.config()['hidden'] if p != name]
                 ui.arrange(hidden=hidden if on else hidden + [name])
             return change
-        return [bascule(ui.pages[p].title, p in shown, toggle(p), key=p) for p in ui.ordered() if p != 'ecran']
+        return [bascule(ui.pages[p].title, p in shown, toggle(p), key=p) for p in ui.ordered() if p not in ('accueil', 'ecran')]
 
     def led_menu():
         c = ui.config()
@@ -500,10 +500,15 @@ def pages(ui):
         now = ui.config()['speed']
         return [choix(name, now == i, lambda i=i: ui.configure(speed=i)) for i, name in enumerate(('Toujours de 1', 'Calme', 'Normale', 'Rapide'))]
 
+    def home_delay_menu():
+        now = ui.config()['home']
+        return [choix(name, now == value, lambda v=value: ui.configure(home=v)) for name, value in
+                (('5 secondes', 5), ('10 secondes', 10), ('20 secondes', 20), ('30 secondes', 30), ('1 minute', 60), ('Jamais', 0))]
+
     def screen_menu():
         c = ui.config()
         return [nombre('Luminosité', c['light'], lambda v: ui.configure(light=v), 1, 100, 1, '%', live=lambda v: ui.try_out(light=v)),
-                lien('Mise en veille', sleep_menu), lien('Pages affichées', visible_menu, len(ui.visible())),
+                lien('Mise en veille', sleep_menu), lien('Retour accueil', home_delay_menu, f"{c['home']} s" if c['home'] else 'non', key='retour'), lien('Pages affichées', visible_menu, len(ui.visible())),
                 bascule('Molette inversée', c['reverse'], lambda on: ui.configure(reverse=on)),
                 bascule('Écran retourné', c['rotate'], lambda on: ui.configure(rotate=on)),
                 lien('Voyant', led_menu), lien('Vitesse de réglage', speed_menu),

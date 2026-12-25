@@ -6,7 +6,7 @@ import hashlib
 from machine import Pin, I2C, SoftI2C, UART, disable_irq, enable_irq
 from time import ticks_ms as now, ticks_diff as diff, sleep_ms as wait
 
-VER = b'4.4'
+VER = b'4.5'
 SEP = b'\x1f'
 ITEM = b'\x1e'
 
@@ -193,6 +193,8 @@ def reset_state():
     G.menus = {}
     G.stack = [[b'h', b'', 0, 0, 0]]  # genre, id, choix, défilement*16, surbrillance*16
     G.shift = 0        # glissement des cartes, en pixels
+    G.prev = 0         # carte quittée, visible pendant le glissement
+    G.left = 0         # secondes avant le retour à l'accueil
     G.toast = None
     G.busy = None
     G.wait = 0         # une réponse du Pi est attendue depuis...
@@ -200,7 +202,7 @@ def reset_state():
     G.wifi = -1
     G.flag = b''
     G.power = None     # message plein écran (arrêt, redémarrage)
-    G.cfg = [80, 60, 300, 0, 4, 0, 1, 2]
+    G.cfg = [80, 60, 300, 0, 4, 0, 1, 2, 10]
     G.rgb = None
     G.asleep = 0
     G.moving = False
@@ -247,6 +249,14 @@ def ask(kind, *parts):
 
 # ===== Navigation =====
 
+def show_card(s, i, d):
+    # La carte 0 est l'accueil, les autres tournent entre elles.
+    G.prev = s[2]
+    s[2] = i
+    G.shift = d
+    event(b'h', G.order[i])
+    G.mark = now()
+
 def top():
     return G.stack[-1]
 
@@ -289,12 +299,10 @@ def turn(n, pressed):
             G.over = now()
             contrast(G.cfg[0])
             event(b'j', b'%d' % G.cfg[0])
-        elif G.order:
-            c = len(G.order)
-            s[2] = (s[2] + n) % c
-            G.shift = 128 if n > 0 else -128
-            event(b'h', G.order[s[2]])
-            G.mark = now()
+        elif not s[2]:
+            G.toast = (now(), [b'Clic : les pages'], 1500)
+        elif len(G.order) > 2:
+            show_card(s, (s[2]-1+n) % (len(G.order)-1) + 1, 128 if n > 0 else -128)
     elif k == b'm':
         m = G.menus.get(s[1])
         if m and m[1]:
@@ -323,8 +331,10 @@ def click():
     s = top()
     k = s[0]
     if k == b'h':
-        if G.order:
+        if s[2]:
             open_menu(G.order[s[2] % len(G.order)])
+        elif len(G.order) > 1:
+            show_card(s, 1, 128)
     elif k == b'm':
         m = G.menus.get(s[1])
         if m and s[2] < len(m[1]):
@@ -384,9 +394,7 @@ def long_press():
         back()
         event(b'e', s[1], s[5], b'%d' % s[7])
     elif s[0] == b'h' and s[2] and G.order:  # Accueil : première page
-        s[2] = 0
-        G.shift = -128
-        event(b'h', G.order[0])
+        show_card(s, 0, -128)
     else:
         back()
 
@@ -658,7 +666,7 @@ def render():
             if G.shift:
                 d = 1 if G.shift > 0 else -1
                 card(cid, G.shift)
-                card(G.order[(s[2]-d) % n], G.shift - 128*d)
+                card(G.order[G.prev % n], G.shift - 128*d)
                 FB.fill_rect(0, 0, 128, 11, 0)
                 G.shift = G.shift*9//16 if abs(G.shift) > 6 else 0
                 if G.shift < 0 and G.shift > -7:
@@ -669,8 +677,14 @@ def render():
                 FB.fill_rect(0, 0, 128, 11, 0)
             c = G.cards.get(cid)
             status(c[0] if c else b'')
-            w = 128//n
-            FB.hline(s[2]*w, 63, w, 1)
+            if s[2]:
+                w = 128//(n-1)
+                FB.hline((s[2]-1)*w, 63, w, 1)
+                if G.left:  # Décompte avant le retour à l'accueil
+                    c = b'%d' % G.left
+                    w = 5*len(c)
+                    FB.fill_rect(125-w, 53, w+3, 9, 0)
+                    small(c, 127-w, 54)
         else:
             status(b'PiKVM')
             text(b'Chargement...', 25, 30)
@@ -774,7 +788,7 @@ def receive(kind, body):
         v = [num(x) for x in body.split(b',')]
         if len(v) >= 8:
             turned = v[5] != G.cfg[5]
-            G.cfg = v
+            G.cfg[:len(v)] = v  # Un service plus ancien en envoie moins
             ENC[3] = v[4]
             if turned:
                 G.reinit = True
@@ -1323,6 +1337,15 @@ def main(hold, boot_ok, external):
                 led[0] = color
                 led.write()
         idle = diff(t, G.active)//1000
+        s = top()
+        i = 0
+        if s[0] == b'h' and s[2] and G.linked and not G.busy and G.cfg[8]:
+            i = max(0, G.cfg[8]-idle)
+            if not i:
+                show_card(s, 0, -128)
+        if i != G.left:
+            G.left = i
+            G.dirty = True
         if G.linked and not G.busy and not G.power and s[0] not in (b'q', b'r'):
             if G.cfg[2] and idle >= G.cfg[2] and G.asleep < 2:
                 G.asleep = 2

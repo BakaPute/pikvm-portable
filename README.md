@@ -76,7 +76,7 @@ docs/          guides en français et en anglais
 | Écran, molette, réglages, mise à jour du RP2040 | ✅ | ✅ |
 | Interface web, KVM avec un vrai PC | ✅ | ✅ |
 | Envoi et branchement d'images ISO | Partiel | ✅ |
-| Clé USB virtuelle | À confirmer | ✅ |
+| Clé USB virtuelle | ✅ | ✅ |
 | Prêt du stockage au PC, point d'accès Wi-Fi | À confirmer | ✅ |
 | Fichier `.uf2` sur un RP2040 neuf | À confirmer | ✅ |
 | `install.sh` sur une carte PiKVM neuve | À confirmer | ✅ |

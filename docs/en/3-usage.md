@@ -20,13 +20,15 @@ When the display is dimmed or off, the first gesture only wakes it. In text entr
 
 | Page | Content |
 |---|---|
-| Accueil (home) | Time, address, network, CPU. QR codes for the web page and the Wi-Fi |
-| Wi-Fi | Networks, password entry, access point |
+| Accueil (home) | Time, address, network, CPU |
+| Wi-Fi | QR codes, networks, password entry, access point |
 | Images ISO | Attach, eject, move, rename, delete, recent images, virtual USB stick, lending the storage |
 | KVM | The knob drives the PC, send keys, keep-awake |
 | Batterie (battery) | Charge, voltage, estimated time left, automatic shutdown |
 | Système (system) | CPU, memory, temperature, restarts |
 | Écran (display) | Brightness, sleep, knob direction, LED, visible pages |
+
+The home page stays on screen. **A click opens the other pages**, turning then moves between them, and another click opens the page's menu. After 10 seconds without a gesture the display returns home: the countdown shows at the bottom right. It does not run inside menus. A 0.5 s press goes back at once. Set the delay in **Réglages > Écran** (Settings > Display), or on the display in **Écran > Retour accueil** (return home).
 
 Page order is set in **Réglages > Écran** (Settings > Display), which also shows the display live and lets you control it.
 
