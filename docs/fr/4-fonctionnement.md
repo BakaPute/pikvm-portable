@@ -79,6 +79,7 @@ S'y ajoutent les commandes d'origine en texte : `ARM32`, `CANCEL32`, `BEGIN32`, 
 | `iso.py`, `exfat.py` | Images, téléchargement par lien, prêt du stockage |
 | `cle.py` | Clé USB virtuelle |
 | `ecran.py`, `ecran_pages.py` | Liaison avec le RP2040, arrêt, pages de l'écran |
+| `maj.py` | Mise à jour depuis ce dépôt, dans un service à part |
 | `voyant.py` | Couleurs du voyant, script de l'utilisateur isolé sans droits |
 | `modules/` | Pages web KVM, ISO, Clé USB, Wi-Fi, Réglages |
 | `web/` | Menu, accueil, composants communs |

@@ -90,6 +90,10 @@ main() {
 		curl -fsSL --retry 3 "https://codeload.github.com/$REPO/tar.gz/$REF" -o "$WORK/depot.tar.gz" || die "téléchargement impossible, vérifie la connexion du Pi"
 		mkdir "$WORK/depot" && tar -xzf "$WORK/depot.tar.gz" -C "$WORK/depot" --strip-components=1 || die "archive illisible"
 		here=$WORK/depot
+		# GitHub note le numéro de version dans l'en-tête de l'archive.
+		PORTABLE_COMMIT=$(gzip -dc "$WORK/depot.tar.gz" 2>/dev/null | head -c 1024 | tr -d '\0' | grep -aoE 'comment=[0-9a-f]{40}' | cut -d= -f2)
+		PORTABLE_DATE=$(stat -c %Y "$here/install.sh")
+		export PORTABLE_COMMIT PORTABLE_DATE
 	fi
 	bash "$here/pi/build.sh" "$WORK/portable-web.sh" || die "assemblage"
 

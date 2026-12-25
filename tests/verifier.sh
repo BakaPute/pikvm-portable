@@ -18,7 +18,7 @@ echo "Installateur"
 out=$(mktemp); trap 'rm -f "$out"' EXIT
 bash pi/build.sh "$out"
 list=$(sed '1,/^__ARCHIVE__$/d' "$out" | base64 -d | tar -tz)
-for file in portable/api.py portable/ecran-rp2040.py portable/web/index.html kvm/web/app.js iso/web/app.js cle/web/app.js portable/cle.py wifi/web/app.js reglages/web/app.js; do
+for file in portable/api.py portable/ecran-rp2040.py portable/web/index.html kvm/web/app.js iso/web/app.js cle/web/app.js portable/cle.py portable/maj.py portable/version.json wifi/web/app.js reglages/web/app.js; do
 	grep -qx "./$file" <<< "$list" || { echo "Absent de l'installateur : $file"; exit 1; }
 done
 

@@ -69,7 +69,9 @@ Pour essayer le KVM, relie le PC en HDMI et en USB, puis ouvre la page **KVM**.
 
 ## Mettre à jour
 
-Relance la commande de l'étape 3. Si une version plus récente du programme de l'écran existe, **Réglages > Écran** propose de l'installer.
+Dans **Réglages > PiKVM > Mise à jour**, ou sur l'écran dans **Système > Mise à jour**. Le Pi compare sa version à celle de ce dépôt, télécharge la nouvelle et l'installe, programme de l'écran compris. En cas d'échec, l'ancienne version est remise.
+
+Relancer la commande de l'étape 3 fait la même chose à la main. Il faut alors mettre l'écran à jour dans **Réglages > Écran**.
 
 ## Tout retirer
 

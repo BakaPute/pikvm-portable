@@ -130,7 +130,7 @@ def pages(ui):
 
     def help_text():
         ui.show("Mode d'emploi", [
-            'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour',
+            'Accueil, clic : pages', 'Tourner : naviguer', 'Clic : ouvrir, valider', 'Appui 0,5 s : retour',
             'Tourner vite : par 10', 'Appui 3 s : éteindre', '',
             'Appuyer + tourner :', ' accueil : luminosité', ' liste : sauter de 4', ' saisie : abc/ABC/123', '',
             'Saisie, appui 0,5 s :', ' efface une lettre', 'Réglage, appui 0,5 s :', ' annule', 'QR : clic = inverser'])
@@ -443,11 +443,30 @@ def pages(ui):
         return ('g', 'CPU', str(load), f'{load}%', 'RAM', str(100 * used // total), f'{used}Mo', 'Temp', str(round(temp * 100 / 85)), f'{temp:.0f}°C',
                 'Carte', str(disk), f'{disk}%')
 
+    def update_menu():
+        s = ui.maj.check()
+        latest, mine = s['latest'], s['installed']['date']
+        rows = [info('Installée', time.strftime('%d/%m %Hh%M', time.localtime(mine)) if mine else '?')]
+        if s['job']['state'] == 'run' or not latest:
+            return rows + [info('Mise à jour en cours')]
+        if latest['available']:
+            return rows + [info('Publiée', time.strftime('%d/%m %Hh%M', time.localtime(latest['date']))),
+                           action('Installer', update_start, 'Installer ? Environ 3 minutes, ne coupe pas.')]
+        return rows + [info("Version d'essai" if latest['trial'] else 'Tout est à jour'), action('Vérifier', update_check)]
+
+    def update_check():
+        latest = ui.maj.check({'force': True})['latest']
+        return 'Nouvelle version' if latest['available'] else 'Rien de nouveau'
+
+    def update_start():
+        ui.maj.start()
+        ui.home()
+
     def system_menu():
         minutes = int(float(Path('/proc/uptime').read_text().split()[0])) // 60
         return [action('Éteindre', ui.power_off, 'Éteindre le PiKVM ?'), action('Redémarrer le Pi', ui.reboot, 'Redémarrer le Pi ?'),
                 action('Redémarrer KVM', restart_kvm, 'Redémarrer le service KVM ?'),
-                info('Nom', socket.gethostname()[:14]), info('Adresse', address()[:15] or 'aucune'),
+                lien('Mise à jour', update_menu, key='maj'), info('Nom', socket.gethostname()[:14]), info('Adresse', address()[:15] or 'aucune'),
                 info('Allumé', f'{minutes // 1440}j {minutes // 60 % 24}h{minutes % 60:02d}')]
 
     # ===== Réglages de l'écran =====
@@ -470,7 +489,7 @@ def pages(ui):
                 hidden = [p for p in ui.config()['hidden'] if p != name]
                 ui.arrange(hidden=hidden if on else hidden + [name])
             return change
-        return [bascule(ui.pages[p].title, p in shown, toggle(p), key=p) for p in ui.ordered() if p != 'ecran']
+        return [bascule(ui.pages[p].title, p in shown, toggle(p), key=p) for p in ui.ordered() if p not in ('accueil', 'ecran')]
 
     def led_menu():
         c = ui.config()
@@ -500,10 +519,15 @@ def pages(ui):
         now = ui.config()['speed']
         return [choix(name, now == i, lambda i=i: ui.configure(speed=i)) for i, name in enumerate(('Toujours de 1', 'Calme', 'Normale', 'Rapide'))]
 
+    def home_delay_menu():
+        now = ui.config()['home']
+        return [choix(name, now == value, lambda v=value: ui.configure(home=v)) for name, value in
+                (('5 secondes', 5), ('10 secondes', 10), ('20 secondes', 20), ('30 secondes', 30), ('1 minute', 60), ('Jamais', 0))]
+
     def screen_menu():
         c = ui.config()
         return [nombre('Luminosité', c['light'], lambda v: ui.configure(light=v), 1, 100, 1, '%', live=lambda v: ui.try_out(light=v)),
-                lien('Mise en veille', sleep_menu), lien('Pages affichées', visible_menu, len(ui.visible())),
+                lien('Mise en veille', sleep_menu), lien('Retour accueil', home_delay_menu, f"{c['home']} s" if c['home'] else 'non', key='retour'), lien('Pages affichées', visible_menu, len(ui.visible())),
                 bascule('Molette inversée', c['reverse'], lambda on: ui.configure(reverse=on)),
                 bascule('Écran retourné', c['rotate'], lambda on: ui.configure(rotate=on)),
                 lien('Voyant', led_menu), lien('Vitesse de réglage', speed_menu),

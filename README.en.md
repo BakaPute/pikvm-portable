@@ -78,7 +78,8 @@ docs/          guides in French and English
 | Display, knob, settings, RP2040 update | ✅ | ✅ |
 | Web interface, KVM with a real PC | ✅ | ✅ |
 | Uploading and attaching ISO images | Partial | ✅ |
-| Virtual USB stick | To confirm | ✅ |
+| Virtual USB stick | ✅ | ✅ |
+| Update from the device | To confirm | ✅ |
 | Lending the storage to the PC, Wi-Fi access point | To confirm | ✅ |
 | `.uf2` file on a brand-new RP2040 | To confirm | ✅ |
 | `install.sh` on a fresh PiKVM card | To confirm | ✅ |

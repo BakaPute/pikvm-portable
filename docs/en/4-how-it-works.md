@@ -79,6 +79,7 @@ The original text commands remain as well: `ARM32`, `CANCEL32`, `BEGIN32`, `DATA
 | `iso.py`, `exfat.py` | Images, download from a link, lending the storage |
 | `cle.py` | Virtual USB stick |
 | `ecran.py`, `ecran_pages.py` | RP2040 link, shutdown, display pages |
+| `maj.py` | Update from this repository, in a separate service |
 | `voyant.py` | LED colours, user script isolated without privileges |
 | `modules/` | KVM, ISO, USB stick, Wi-Fi and Settings web pages |
 | `web/` | Menu, home page, shared components |

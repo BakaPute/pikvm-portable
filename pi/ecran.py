@@ -36,7 +36,7 @@ GADGET = Path('/sys/kernel/config/usb_gadget')
 SEP, ITEM = b'\x1f', b'\x1e'
 CHUNK = 40  # Lignes par menu ; la suite passe dans un sous-menu
 DEFAULTS = {'light': 80, 'dim': 60, 'off': 300, 'reverse': False, 'steps': 4, 'rotate': False, 'led': True,
-            'low': 4, 'order': [], 'hidden': [], 'speed': 2, 'led_mode': 'etat', 'led_color': '#00a0ff', 'led_light': 10,
+            'home': 10, 'low': 4, 'order': [], 'hidden': [], 'speed': 2, 'led_mode': 'etat', 'led_color': '#00a0ff', 'led_light': 10,
             'led_effect': 0, 'led_sleep': False, 'led_alert': True, 'led_swap': False}
 LIVE = ('light', 'led_light', 'led_color')  # Essayables sans rien enregistrer
 
@@ -305,6 +305,7 @@ def address():
 class Ecran:
     def __init__(self, wifi, iso, store, save):
         self.wifi, self.iso, self.store, self.save_store = wifi, iso, store, save
+        self.maj = None  # Mise à jour depuis GitHub, reliée par api.py
         self.link = Liaison(self.hello, self.on_event, self.on_raw)
         self.version = ''
         self.trial = False
@@ -371,7 +372,8 @@ class Ecran:
 
     def send_config(self):
         c = self.shown()
-        self.link.send('H', b'%d,%d,%d,%d,%d,%d,%d,%d' % (c['light'], c['dim'], c['off'], c['reverse'], c['steps'], c['rotate'], c['led'], c['speed']))
+        self.link.send('H', b'%d,%d,%d,%d,%d,%d,%d,%d,%d' % (
+            c['light'], c['dim'], c['off'], c['reverse'], c['steps'], c['rotate'], c['led'], c['speed'], c['home']))
 
     # --- Pages ---
 
@@ -396,21 +398,22 @@ class Ecran:
         self.pages = found
 
     def ordered(self):
-        order = self.config()['order']
+        # L'accueil est toujours la première page : un clic ouvre les autres.
+        order = ['accueil', *(p for p in self.config()['order'] if p != 'accueil')]
         known = [p for p in order if p in self.pages]
         return known + [p for p in self.pages if p not in known]
 
     def visible(self):
-        hidden = self.config()['hidden']
-        return [p for p in self.ordered() if p not in hidden] or list(self.pages)[:1]
+        shown = [p for p in self.ordered() if p == 'accueil' or p not in self.config()['hidden']]
+        return shown if len(shown) > 1 else self.ordered()
 
     def arrange(self, order=None, hidden=None):
         values = {}
         if order is not None:
             values['order'] = [p for p in order if p in self.pages]
         if hidden is not None:
-            values['hidden'] = [p for p in hidden if p in self.pages]
-            need(len(values['hidden']) < len(self.pages), 'Garde au moins une page')
+            values['hidden'] = [p for p in hidden if p in self.pages and p != 'accueil']
+            need(len(values['hidden']) < len(self.pages) - 1, 'Garde au moins une page en plus de l\'accueil')
         self.configure(**values)
         self.link.send('C', SEP.join(encode(p) for p in self.visible()))
         self.due.clear()
@@ -579,6 +582,8 @@ class Ecran:
         """Raison de ne pas couper maintenant, ou chaîne vide."""
         if STOP.exists():
             return 'Arrêt verrouillé'
+        if self.maj and self.maj.job['state'] == 'run':
+            return 'Mise à jour en cours'
         if self.iso.cle.on:
             return 'usb'
         base = str(self.iso.base())
@@ -989,11 +994,11 @@ class Ecran:
         return {'linked': self.link.linked, 'legacy': self.legacy, 'version': self.version, 'trial': self.trial,
                 'available': self.firmware_version(), 'problem': self.problem, 'update': self.update_job, 'settings': self.shown(), 'rev': self.rev,
                 'led': {'modes': MODES, 'script': self.store().get('led_script') or EXAMPLE, 'example': EXAMPLE, 'error': self.script.error},
-                'pages': [{'id': p, 'name': 'Accueil' if p == 'accueil' else self.pages[p].title, 'visible': p not in hidden} for p in self.ordered()],
+                'pages': [{'id': p, 'name': 'Accueil' if p == 'accueil' else self.pages[p].title, 'visible': p == 'accueil' or p not in hidden} for p in self.ordered()],
                 'errors': self.errors}
 
     def check(self, data):
-        limits = {'speed': (0, 3), 'led_light': (1, 100), 'led_effect': (0, 3), 'light': (1, 100), 'dim': (0, 3600), 'off': (0, 7200), 'steps': (2, 4), 'low': (0, 30)}
+        limits = {'speed': (0, 3), 'led_light': (1, 100), 'led_effect': (0, 3), 'light': (1, 100), 'dim': (0, 3600), 'off': (0, 7200), 'steps': (2, 4), 'low': (0, 30), 'home': (0, 60)}
         values = {}
         for key, value in data.items():
             if key in limits:
