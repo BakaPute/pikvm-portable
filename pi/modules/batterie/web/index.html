@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batterie</title>
+<link rel="stylesheet" href="/portable/ui.css">
+<link rel="stylesheet" href="batterie.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>Batterie</h1>
+  <p id="wait" class="muted">Lecture de la batterie…</p>
+  <div id="page" hidden>
+    <section id="now"></section>
+    <dl id="facts"></dl>
+    <div class="head"><h2>Charge</h2><div id="ranges" role="group" aria-label="Période"></div></div>
+    <figure id="chart"></figure>
+    <div id="modes"></div>
+    <div id="usages"></div>
+    <div id="runs"></div>
+    <div class="tools foot"><button id="settings">Alertes et réglages</button><button id="clear" class="bad">Effacer l'historique</button></div>
+  </div>
+</main>
+</body>
+</html>

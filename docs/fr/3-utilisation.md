@@ -24,7 +24,7 @@ Quand l'écran est assombri ou éteint, le premier geste le réveille seulement.
 | Wi-Fi | QR codes, réseaux, saisie du mot de passe, point d'accès |
 | Images ISO | Brancher, éjecter, déplacer, renommer, supprimer, images récentes, clé USB virtuelle, prêt du stockage |
 | KVM | La molette pilote le PC, envoi de touches, anti-veille |
-| Batterie | Charge, tension, autonomie estimée, arrêt automatique |
+| Batterie | Charge, tension, autonomie, mode économie, alerte, arrêt automatique |
 | Système | Processeur, mémoire, température, redémarrages, mise à jour |
 | Écran | Luminosité, veille, sens de la molette, voyant, pages affichées |
 
@@ -96,6 +96,18 @@ FAT32 est lisible partout mais limité à 4 Go par fichier. Choisis exFAT pour d
 Sans réseau connu autour, active **Point d'accès** depuis la page Wi-Fi de l'écran. Un QR code permet de rejoindre le Pi, puis la page web est sur `https://192.168.50.1/`. Le point d'accès s'arrête depuis l'écran, le web, ou au redémarrage.
 
 Pour afficher les QR codes, les mots de passe Wi-Fi sont gardés en clair dans un fichier lisible seulement par root. Ça se désactive dans **Réglages > Wi-Fi**.
+
+## La batterie
+
+<img src="../images/web-batterie.png" alt="Suivi de la batterie">
+
+- **Autonomie d'une charge** : calculée sur tes vraies utilisations, dès 15 % de batterie consommés. Elle s'affine avec le temps.
+- **Consommation** : estimée. La jauge mesure la charge et la tension, pas le courant. Indique la capacité de ta batterie dans **Réglages > Batterie** pour que les watts soient justes.
+- **Selon l'usage** : compare le repos, le KVM ouvert et le mode économie.
+- **Alertes** : à 20 % sur l'écran et sur la page web, et quand la batterie est chargée.
+- **Mode économie** : automatique à 15 %, ou choisi sur la page ou l'écran. Il ralentit le processeur, limite la vidéo à 15 images par seconde, met le Wi-Fi en économie et éteint l'écran après 30 s. Tout revient comme avant ensuite.
+
+La courbe couvre 7 jours. Si tu changes de batterie, efface l'historique.
 
 ## Le voyant
 

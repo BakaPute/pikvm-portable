@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from commun import Refus, UnixHTTP, need, run
+from suivi import duration
 from voyant import COLORS, MODES
 from ecran import Page, action, address, bascule, choix, cpu, heat, info, lien, memory, nombre, saisie
 
@@ -418,19 +419,34 @@ def pages(ui):
     # ===== Batterie =====
 
     def battery_card():
-        b = ui.battery
-        volts = f"{b['volts']:.2f} V".replace('.', ',') if b else ''
-        rate = ui.rate()
-        return 'b', ui.autonomy(), volts + (f'   {rate:+.1f} %/h'.replace('.', ',') if rate is not None else '')
+        b, rate = ui.battery, ui.suivi.rate()
+        volts = f"{b['volts']:.2f} V" if b else ''
+        watts = ui.suivi.watts(rate, b['volts']) if b else None
+        return 'b', ui.autonomy(), (volts + (f'  {watts:.1f} W' if watts else f'  {rate:+.0f} %/h' if rate else '')
+                                    + ('  ÉCO' if ui.eco else '')).replace('.', ',')
 
     def battery_menu():
-        b = ui.battery
-        rate = ui.rate()
-        rows = [info('Charge', f"{b['percent']:.0f} %"), info('Tension', f"{b['volts']:.2f} V".replace('.', ','))] if b else [info('Jauge non lue')]
+        b, follow = ui.battery, ui.suivi
+        if not b:
+            return [info('Jauge non lue')]
+        rate, values = follow.rate(), follow.settings()
+        full, _ = follow.endurance()
+        rows = [bascule('Mode économie', ui.eco, eco), info('Charge', f"{b['percent']:.0f} %"), info('Tension', f"{b['volts']:.2f} V".replace('.', ','))]
         if rate is not None:
             rows.append(info('Rythme', f'{rate:+.1f} %/h'.replace('.', ',')))
-        return rows + [nombre('Arrêt auto', ui.config()['low'], lambda v: ui.configure(low=v), 0, 30, 1, '%', key='arret'),
+        rows.append(info('Autonomie', duration(full) if full else 'à mesurer'))
+        return rows + [nombre('Alerte à', values.get('alert', 20), battery_set('alert'), 0, 50, 1, '%'),
+                       nombre('Économie à', values.get('eco_at', 15), battery_set('eco_at'), 0, 50, 1, '%'),
+                       nombre('Arrêt auto', ui.config()['low'], lambda v: ui.configure(low=v), 0, 30, 1, '%', key='arret'),
                        info('0 = jamais')]
+
+    def eco(on):
+        # Arrêté au-dessus du seuil : il pourra encore s'activer tout seul plus bas.
+        low = ui.battery and ui.battery['percent'] <= ui.suivi.settings().get('eco_at', 15) + 3
+        ui.suivi.choose({'mode': 'on' if on else 'off' if low else 'auto'})
+
+    def battery_set(key):
+        return lambda value: ui.set_module({'id': 'batterie', 'key': key, 'value': value}) and None
 
     # ===== Système =====
 

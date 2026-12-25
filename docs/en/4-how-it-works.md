@@ -80,8 +80,9 @@ The original text commands remain as well: `ARM32`, `CANCEL32`, `BEGIN32`, `DATA
 | `cle.py` | Virtual USB stick |
 | `ecran.py`, `ecran_pages.py` | RP2040 link, shutdown, display pages |
 | `maj.py` | Update from this repository, in a separate service |
+| `suivi.py` | Battery tracking, alerts and saving mode |
 | `voyant.py` | LED colours, user script isolated without privileges |
-| `modules/` | KVM, ISO, USB stick, Wi-Fi and Settings web pages |
+| `modules/` | KVM, ISO, USB stick, Battery, Wi-Fi and Settings web pages |
 | `web/` | Menu, home page, shared components |
 
 Storage belongs either to the Pi or to the PC, never both at once: a disk mounted on both sides would get corrupted.
@@ -93,6 +94,7 @@ The virtual USB stick is a fixed-size file (`.cle/cle.img`) in that storage, pre
 | Path | Content |
 |---|---|
 | `/etc/kvmd/portable.json` | Settings, shortcuts, Wi-Fi passwords for QR codes (root only) |
+| `/etc/kvmd/portable-batterie.json` | Battery history, written every 30 minutes and before shutdown |
 | `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` | Wi-Fi networks |
 | `/var/lib/kvmd/msd` | ISO images and virtual USB stick |
 | `/etc/kvmd/override.d/0101-portable-cle.yaml` | Enables the second USB drive, written when the stick is created |

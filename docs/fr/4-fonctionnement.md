@@ -80,8 +80,9 @@ S'y ajoutent les commandes d'origine en texte : `ARM32`, `CANCEL32`, `BEGIN32`, 
 | `cle.py` | Clé USB virtuelle |
 | `ecran.py`, `ecran_pages.py` | Liaison avec le RP2040, arrêt, pages de l'écran |
 | `maj.py` | Mise à jour depuis ce dépôt, dans un service à part |
+| `suivi.py` | Suivi de la batterie, alertes et mode économie |
 | `voyant.py` | Couleurs du voyant, script de l'utilisateur isolé sans droits |
-| `modules/` | Pages web KVM, ISO, Clé USB, Wi-Fi, Réglages |
+| `modules/` | Pages web KVM, ISO, Clé USB, Batterie, Wi-Fi, Réglages |
 | `web/` | Menu, accueil, composants communs |
 
 Le stockage appartient soit au Pi, soit au PC, jamais aux deux à la fois : partager un disque monté des deux côtés l'abîmerait.
@@ -93,6 +94,7 @@ La clé USB virtuelle est un fichier de taille fixe (`.cle/cle.img`) dans ce sto
 | Chemin | Contenu |
 |---|---|
 | `/etc/kvmd/portable.json` | Réglages, raccourcis, mots de passe Wi-Fi pour les QR (root seulement) |
+| `/etc/kvmd/portable-batterie.json` | Historique de la batterie, écrit toutes les 30 minutes et avant l'arrêt |
 | `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` | Réseaux Wi-Fi |
 | `/var/lib/kvmd/msd` | Images ISO et clé USB virtuelle |
 | `/etc/kvmd/override.d/0101-portable-cle.yaml` | Activation du second lecteur USB, écrite à la création de la clé |

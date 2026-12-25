@@ -30,6 +30,7 @@ from commun import RUN, WRITE, Refus, UnixHTTP, need, run, writable, write  # no
 from ecran import Ecran  # noqa: E402
 from iso import Iso  # noqa: E402
 from maj import Maj  # noqa: E402
+from suivi import Suivi  # noqa: E402
 
 IFACE = 'wlan0'
 CTRL = Path('/run/wpa_supplicant')
@@ -74,7 +75,18 @@ def save_store(key, value):
                 write(STORE, json.dumps(saved, indent=1, ensure_ascii=False), 0o600)
 
 
+SCHEMAS = [None, {}]
+
+
 def schemas():
+    """Réglages déclarés par les modules, relus seulement si un manifeste change."""
+    mark = [(str(p), p.stat().st_mtime_ns) for p in sorted(EXTRAS.glob('*/manifest.yaml'))]
+    if SCHEMAS[0] != mark:
+        SCHEMAS[:] = [mark, read_schemas()]
+    return SCHEMAS[1]
+
+
+def read_schemas():
     result = json.loads(json.dumps(BUILTIN))
     for path in sorted(EXTRAS.glob('*/manifest.yaml')):
         try:
@@ -802,16 +814,20 @@ def ready_to_update():
     need(not battery or battery['percent'] >= 10 or (ECRAN.rate() or 0) > 0, 'Batterie trop faible. Branche le chargeur.')
 
 
+ECRAN.set_module = set_module
+SUIVI = ECRAN.suivi = Suivi(ECRAN, lambda: modules().get('batterie', {}).get('values', {}), power_save, set_power_save)
 MAJ = ECRAN.maj = Maj(ready_to_update, ECRAN)
 GET = {'/kvm/macros': macros, '/state': lambda: {'system': system(), 'modules': modules()}, '/modules': modules,
-       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/cle': CLE.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen, '/maj': MAJ.state}
+       '/wifi': WIFI.state, '/wifi/pending': WIFI.pending, '/iso': ISO.state, '/cle': CLE.state, '/ecran': ECRAN.state, '/ecran/image': ECRAN.screen, '/maj': MAJ.state,
+       '/batterie': SUIVI.state, '/batterie/bref': SUIVI.brief}
 POST = {'/kvm/macros': set_macros, '/module': set_module, '/system': set_system, '/video': set_video, '/password': set_password, '/action': action,
         '/wifi/scan': lambda _: WIFI.scan(), '/wifi/save': WIFI.remember, '/wifi/connect': WIFI.connect,
         '/wifi/confirm': WIFI.confirm, '/wifi/forget': WIFI.forget, '/wifi/order': WIFI.order, **{prefix + path: work for prefix, files in STORAGE.items() for path, work in files.routes().items()},
         '/wifi/hotspot': lambda d: WIFI.hotspot_on() if d.get('on') else WIFI.hotspot_off(),
         '/ecran/set': ECRAN.set, '/ecran/pages': ECRAN.set_pages, '/ecran/update': ECRAN.update, '/ecran/move': ECRAN.inject,
         '/ecran/live': ECRAN.live, '/ecran/watch': ECRAN.watch, '/ecran/script': ECRAN.set_script,
-        '/maj/check': MAJ.check, '/maj/start': MAJ.start}
+        '/maj/check': MAJ.check, '/maj/start': MAJ.start,
+        '/batterie/eco': SUIVI.choose, '/batterie/clear': SUIVI.clear}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -912,6 +928,7 @@ def main():
     ECRAN.menus_reset()
     ECRAN.start()
     MAJ.recover()
+    threading.Thread(target=SUIVI.watch, daemon=True).start()
     server.serve_forever()
 
 

@@ -22,6 +22,7 @@ PiKVM Portable part de [PiKVM](https://pikvm.org) sur Raspberry Pi Zero 2 W et y
 | **Écran et molette** | Tout se pilote sans page web : Wi-Fi, ISO, KVM, batterie, système. QR codes de connexion |
 | **Wi-Fi** | Changement de réseau depuis l'écran ou le web, point d'accès quand il n'y a rien autour |
 | **Alimentation** | Allumage au bouton, arrêt propre puis coupure totale, arrêt automatique batterie faible |
+| **Batterie** | Courbe de charge, autonomie mesurée, consommation estimée selon l'usage, alertes, mode économie |
 | **Extensible** | Un module ajoute sa page web, ses réglages et sa page d'écran avec quelques fichiers |
 
 <img src="docs/images/web-kvm.png" alt="La page KVM sur ordinateur">
@@ -81,7 +82,8 @@ docs/          guides en français et en anglais
 | Prêt du stockage au PC, point d'accès Wi-Fi | À confirmer | ✅ |
 | Fichier `.uf2` sur un RP2040 neuf | À confirmer | ✅ |
 | `install.sh` sur une carte PiKVM neuve | À confirmer | ✅ |
-| Charge pendant l'utilisation, autonomie mesurée | À confirmer | – |
+| Suivi de la batterie, mode économie | À confirmer | ✅ |
+| Charge pendant l'utilisation | À confirmer | – |
 
 ## Licence
 

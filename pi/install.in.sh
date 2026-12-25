@@ -4,7 +4,7 @@
 set -uo pipefail
 
 EXTRAS=/usr/share/kvmd/extras
-MODULES="portable kvm iso cle wifi reglages"
+MODULES="portable kvm iso cle batterie wifi reglages"
 UNIT=/etc/systemd/system/portable-api.service
 API=/run/portable/api.sock
 CSS=/etc/kvmd/web.css
