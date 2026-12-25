@@ -81,6 +81,7 @@ The original text commands remain as well: `ARM32`, `CANCEL32`, `BEGIN32`, `DATA
 | `ecran.py`, `ecran_pages.py` | RP2040 link, shutdown, display pages |
 | `maj.py` | Update from this repository, in a separate service |
 | `suivi.py` | Battery tracking, alerts and saving mode |
+| `sauvegarde.py` | Encrypted backup and restore of the settings |
 | `voyant.py` | LED colours, user script isolated without privileges |
 | `modules/` | KVM, ISO, USB stick, Battery, Wi-Fi and Settings web pages |
 | `web/` | Menu, home page, shared components |

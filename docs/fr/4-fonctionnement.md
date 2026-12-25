@@ -81,6 +81,7 @@ S'y ajoutent les commandes d'origine en texte : `ARM32`, `CANCEL32`, `BEGIN32`, 
 | `ecran.py`, `ecran_pages.py` | Liaison avec le RP2040, arrêt, pages de l'écran |
 | `maj.py` | Mise à jour depuis ce dépôt, dans un service à part |
 | `suivi.py` | Suivi de la batterie, alertes et mode économie |
+| `sauvegarde.py` | Sauvegarde chiffrée et remise des réglages |
 | `voyant.py` | Couleurs du voyant, script de l'utilisateur isolé sans droits |
 | `modules/` | Pages web KVM, ISO, Clé USB, Batterie, Wi-Fi, Réglages |
 | `web/` | Menu, accueil, composants communs |

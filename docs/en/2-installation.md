@@ -73,6 +73,12 @@ In **Réglages > PiKVM > Mise à jour** (Settings > PiKVM > Update), or on the d
 
 Running the command from step 3 again does the same by hand. The display must then be updated in **Réglages > Écran** (Settings > Display).
 
+## Backing up the settings
+
+**Réglages > PiKVM > Sauvegarde des réglages** (Settings > PiKVM > Settings backup) downloads a file with the module and display settings, shortcuts, the Pi's name, the battery history, and the Wi-Fi if you give the file a password. It is then encrypted.
+
+After reinstalling, **Choisir un fichier** (choose a file) in the same place restores whatever you tick. Wi-Fi networks the Pi already knows are left alone. The web page password, ISO images and the USB stick's content are not in the file.
+
 ## Removing everything
 
 ```

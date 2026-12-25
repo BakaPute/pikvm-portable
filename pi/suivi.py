@@ -241,6 +241,27 @@ class Suivi:
                     'wanted': self.wanted, 'eco_at': self.settings().get('eco_at', 15), 'usages': self.usages(), 'run': self.data['run'],
                     'runs': self.data['runs'][-20:][::-1], 'points': [p[:2] + [p[3]] for p in self.data['points']]}
 
+    def export(self):
+        with self.lock:
+            run = self.data['run']
+            return {'points': self.data['points'], 'runs': self.data['runs'] + ([run] if run and run['from'] - run['to'] >= 2 else [])}
+
+    def merge(self, other):
+        """Ajoute un ancien historique à celui-ci, sans rien effacer."""
+        def number(value):
+            return isinstance(value, (int, float)) and not isinstance(value, bool)
+        points, runs, now = other['points'], other['runs'], time.time()
+        need(all(isinstance(p, list) and len(p) == 5 and all(map(number, p)) for p in points)
+             and all(set(r) == {'start', 'last', 'from', 'to', 'video'} and all(map(number, r.values())) for r in runs), 'Historique illisible, laissé de côté')
+        with self.lock:
+            mine = self.data
+            first = mine['points'][0][0] if mine['points'] else now
+            mine['points'] = [p for p in points if p[0] < first] + mine['points']
+            starts = {r['start'] for r in mine['runs']} | ({mine['run']['start']} if mine['run'] else set())
+            mine['runs'] = sorted([*mine['runs'], *(r for r in runs if r['start'] not in starts and r['start'] < now)], key=lambda r: r['start'])[-60:]
+            self.dirty = True
+            self.save(True)
+
     def clear(self, _data=None):
         with self.lock:
             self.data = json.loads(json.dumps(EMPTY))
