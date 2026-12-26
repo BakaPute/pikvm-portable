@@ -46,7 +46,7 @@ Une panne ou un délai dépassé ne coupe jamais le courant. Seule exception vol
 |---|---|
 | `rp2040/main.py` | Chargeur : prend l'alimentation, choisit l'application, contient un affichage de secours (V3.2) |
 | `rp2040/ecran_rp2040.py` | Application : écran, menus, molette, voyant, liaison série |
-| `rp2040/construire.py` | Ajoute les polices et réduit l'application sous 32 Ko |
+| `rp2040/construire.py` | Ajoute les polices, réduit l'application sous 32 Ko et vérifie que le programme réduit est identique aux noms près |
 | `rp2040/faire_uf2.py` | Produit le fichier `.uf2` |
 
 L'application reçue par la liaison série est vérifiée par SHA-256 puis essayée. Elle devient définitive après 15 s de liaison et d'écran corrects. Sinon, la précédente revient à un démarrage suivant.

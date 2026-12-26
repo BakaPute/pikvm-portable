@@ -52,6 +52,16 @@ try:
     state = c()
     check('écran allumé', state['on'] and any(bytes.fromhex(state['ram'])))
     check('alimentation maintenue', state['cut'] is None)
+    # Une version qui ne sait plus recevoir la suivante ne pourrait plus être réparée par le Pi.
+    line = b'BEGIN32,00000001,1000,' + b'a' * 64
+    pi.sendall(line + b'*%02X\n' % (sum(line) & 255))
+    seen, line = b'', b'CANCEL32,00000002'
+    while b'OK32,00000001' not in seen:
+        seen += pi.recv(200)
+    pi.sendall(line + b'*%02X\n' % (sum(line) & 255))
+    while b'OK32,00000002' not in seen:
+        seen += pi.recv(200)
+    check('mise à jour acceptée', True)
     if len(sys.argv) > 1:
         c.shot(sys.argv[1])
     # Sans Pi, un appui de 3 s propose de couper ; rien ne se coupe sans confirmation.

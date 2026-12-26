@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Assemble ecran_rp2040.py et les polices Spleen (BSD-2) en une application APP32."""
+import ast
 import base64
 import io
+import keyword
 import re
 import sys
 import tokenize
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -64,45 +67,154 @@ def accents(font):
     return out
 
 
+LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+KEEP = {'run', 'main', 'VER'}  # Lus de l'extérieur : chargeur, version précédente, service
+
+
+def shorten(source):
+    """Associe un nom court à chaque nom interne : {(ligne, colonne): nom}."""
+    tree = ast.parse(source)
+    tokens = [t for t in tokenize.generate_tokens(io.StringIO(source).readline) if t.type not in (tokenize.COMMENT, tokenize.NL)]
+    imported = {(a.asname or a.name) for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    texts = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    keywords = {(n.lineno, n.col_offset) for n in ast.walk(tree) if isinstance(n, ast.keyword)}
+    attributes, names = [], []
+    for i, token in enumerate(tokens):
+        if token.type != tokenize.NAME or keyword.iskeyword(token.string) or token.start in keywords:
+            continue
+        if tokens[i-1].string == '.':
+            if tokens[i-2].string == 'G':
+                attributes.append(token)
+        else:
+            names.append(token)
+
+    def bound(nodes):
+        out = set()
+        for node in nodes:
+            for n in ast.walk(node):
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                    out.add(n.id)
+                elif isinstance(n, ast.arg):
+                    out.add(n.arg)
+                elif isinstance(n, (ast.FunctionDef, ast.ExceptHandler)) and n.name:
+                    out.add(n.name)
+        return out - imported
+
+    def assign(group, wanted, taken, pool, result):
+        count = Counter(t.string for t in group if t.string in wanted)
+        free = (n for n in pool if n not in taken)
+        for name, _ in sorted(count.items(), key=lambda x: (-x[1], x[0])):
+            result[name] = next(free)
+
+    pairs = [x + y for x in LETTERS for y in LETTERS + '0123456789' if not keyword.iskeyword(x + y)]
+    known = {t.string for t in names}
+    functions = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    top = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    top |= bound([n for n in tree.body if not isinstance(n, (ast.FunctionDef, ast.ClassDef))])
+    wide, fields, out = {}, {}, {}
+    # Globales : deux lettres. Locales : une seule, donc jamais de conflit entre les deux.
+    assign(names, {n for n in top - KEEP - imported if len(n) > 2}, known, pairs, wide)
+    assign(attributes, {t.string for t in attributes} - texts, texts, [*LETTERS, *pairs], fields)
+    for token in attributes:
+        out[token.start] = fields.get(token.string, token.string)
+    for token in names:
+        out[token.start] = wide.get(token.string, token.string)
+    for function in functions:
+        inside = [t for t in names if function.lineno <= t.start[0] <= function.end_lineno]
+        mine = bound([function]) - {function.name}
+        local = {}
+        assign(inside, mine, {t.string for t in inside} - mine, [*LETTERS, *pairs[::-1]], local)
+        assert not set(local.values()) & set(wide.values())
+        for token in inside:
+            if token.string in local:
+                out[token.start] = local[token.string]
+    return out
+
+
 def shrink(source):
-    """Retire commentaires et espaces inutiles, abrège les noms internes."""
-    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
-    count = {}
-    for before, token in zip(tokens, tokens[1:]):
-        # Nos noms : fonctions, variables globales et attributs de G.
-        if token.type == tokenize.NAME and len(token.string) > 3 and before.string in ('def', 'G.'):
-            count[token.string] = 0
-    for one, two, three in zip(tokens, tokens[1:], tokens[2:]):
-        if one.string == 'G' and two.string == '.' and len(three.string) > 2:
-            count[three.string] = 0
-    for name in ('run', 'main', 'value', 'update', 'promote', 'first', 'holdable'):
-        count.pop(name, None)
-    for token in tokens:
-        if token.type == tokenize.NAME and token.string in count:
-            count[token.string] += len(token.string) - 2
-    short, letters = {}, 'abcdefghijklmnopqrstuvwxyz'
-    names = {t.string for t in tokens if t.type == tokenize.NAME}
-    free = (x + y for x in letters for y in letters + '0123456789' if x + y not in names | {'as', 'if', 'in', 'is', 'or', 'do'})
-    for name in sorted(count, key=count.get, reverse=True):
-        short[name] = next(free)
-    out, line, depth = [], '', 0
+    """Retire commentaires et espaces, abrège les noms, regroupe les instructions simples."""
+    short = shorten(source)
+    lines, line, depth = [], '', 0
     word = re.compile(r'\w')
-    for token in tokens:
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type == tokenize.INDENT:
             depth += 1
         elif token.type == tokenize.DEDENT:
             depth -= 1
         elif token.type == tokenize.NEWLINE:
-            out.append(line)
+            lines.append((depth, line))
             line = ''
         elif token.type not in (tokenize.COMMENT, tokenize.NL, tokenize.ENDMARKER):
-            piece = short.get(token.string, token.string) if token.type == tokenize.NAME else token.string
-            if not line:
-                line = ' ' * depth
+            piece = short.get(token.start, token.string)
             if line and word.match(line[-1]) and word.match(piece[0]):
                 line += ' '
             line += piece
+    block = re.compile(r'(if|elif|else|for|while|try|except|finally|with|def|class)\b')
+    out, i = [], 0
+    while i < len(lines):
+        depth, line = lines[i]
+        i += 1
+        if line[0] != '@':
+            head = bool(block.match(line))
+            level = depth + head
+            end = i
+            while end < len(lines) and lines[end][0] == level and not block.match(lines[end][1]) and lines[end][1][0] != '@':
+                end += 1
+            # Un bloc ne tient sur la ligne de son en-tête que s'il n'a rien d'imbriqué.
+            if not head or end == len(lines) or lines[end][0] < level:
+                line += ';'.join(([] if head else ['']) + [text for _, text in lines[i:end]])
+                i = end
+        out.append(' '*depth + line)
     return '\n'.join(out) + '\n'
+
+
+def same(source, small):
+    """Vérifie que la version réduite est le même programme, aux noms près."""
+    names = {}
+
+    def walk(a, b, scope):
+        assert type(a) is type(b), (a, b)
+        if isinstance(a, list):
+            assert len(a) == len(b)
+            for x, y in zip(a, b):
+                walk(x, y, scope)
+        elif isinstance(a, ast.AST):
+            if isinstance(a, ast.FunctionDef) and not scope:
+                scope = a.name
+                name('', a.name, b.name)
+            for field in a._fields:
+                x, y = getattr(a, field), getattr(b, field)
+                if isinstance(a, ast.Attribute) and field == 'attr':
+                    if isinstance(a.value, ast.Name) and a.value.id == 'G':
+                        name('G.', x, y)
+                    else:
+                        assert x == y
+                elif isinstance(a, (ast.Name, ast.arg, ast.FunctionDef, ast.ClassDef, ast.ExceptHandler)) and field in ('id', 'arg', 'name') and x:
+                    if not (isinstance(a, ast.FunctionDef) and x == scope):
+                        name(scope, x, y)
+                elif isinstance(a, ast.Nonlocal):
+                    for old, new in zip(x, y):
+                        name(scope, old, new)
+                else:
+                    walk(x, y, scope)
+        else:
+            assert a == b, (a, b)
+
+    def name(scope, old, new):
+        assert names.setdefault((scope, old), new) == new, (scope, old, new)
+        assert names.setdefault((scope, None, new), old) == old, (scope, old, new)
+
+    walk(ast.parse(source), ast.parse(small), '')
+    # Un nom global garde la même traduction dans toutes les fonctions.
+    tops = {n.name for n in ast.parse(source).body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    tops |= {k[1] for k in names if len(k) == 2 and k[0] == ''}
+    tree = {n.name: n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)}
+    for (scope, old, *rest), new in names.items():
+        if rest or scope in ('', 'G.') or old not in tops:
+            continue
+        local = any((isinstance(n, ast.Name) and n.id == old and isinstance(n.ctx, ast.Store)) or (isinstance(n, ast.arg) and n.arg == old)
+                    for n in ast.walk(tree[scope]))
+        assert local or names[('', old)] == new, (scope, old, new)
 
 
 def build(fonts):
@@ -123,7 +235,9 @@ def build(fonts):
                        ('F12', pack(big, '0123456789%:.,V-h '))):
         assert source.count(f'@@{key}@@') == 1
         source = source.replace(f'@@{key}@@', value)
-    data = ('# PIKVM-APP32\n' + shrink(source)).encode()
+    small = shrink(source)
+    same(source, small)
+    data = ('# PIKVM-APP32\n' + small).encode()
     assert len(data) <= 32768, len(data)
     compile(data, 'ecran', 'exec')
     return data

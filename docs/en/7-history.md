@@ -18,6 +18,7 @@ This project was rebuilt several times. Here is what was tried, what stayed, and
 | 23 December | **Fresh start** on a new PiKVM image. Modular interface, Wi-Fi, Settings |
 | 24 December | ISO and USB drive mode, display program 4.0 to 4.4, gauge fix, new KVM, this repository |
 | 25 December | Virtual USB stick, accurate mouse on displays that are not 16:9, KVM on foldable phones, folders and recent images in the KVM. Display program 4.6: separate home page, automatic return. Update from the device. Battery tracking. Settings backup. Service four times lighter |
+| 26 December | Display program 4.8: same features, 15% smaller |
 
 ## Decisions and lessons
 
@@ -45,4 +46,4 @@ This project was rebuilt several times. Here is what was tried, what stayed, and
 ## Ideas for later
 
 - Dedicated PCB with power-path charging
-- GPIO module for a PC's Power and Reset buttons
+- 12 V fan driven by temperature

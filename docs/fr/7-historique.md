@@ -18,6 +18,7 @@ Ce projet a été refait plusieurs fois. Voici ce qui a été essayé, ce qui es
 | 23 décembre | **Nouveau départ** sur une image PiKVM neuve. Interface à modules, Wi-Fi, Réglages |
 | 24 décembre | ISO et mode clé USB, programme d'écran 4.0 à 4.4, correction de la jauge, nouveau KVM, ce dépôt |
 | 25 décembre | Clé USB virtuelle, souris juste sur les écrans qui ne sont pas en 16:9, KVM sur téléphone pliable, dossiers et images récentes dans le KVM. Programme d'écran 4.6 : accueil à part, retour automatique. Mise à jour depuis l'appareil. Suivi de la batterie. Sauvegarde des réglages. Service quatre fois plus léger |
+| 26 décembre | Programme d'écran 4.8 : mêmes fonctions, 15 % plus petit |
 
 ## Décisions et leçons
 
@@ -45,4 +46,4 @@ Ce projet a été refait plusieurs fois. Voici ce qui a été essayé, ce qui es
 ## Idées pour la suite
 
 - PCB dédié avec partage de charge
-- Module GPIO pour les boutons Power et Reset d'un PC
+- Ventilateur 12 V réglé selon la température
