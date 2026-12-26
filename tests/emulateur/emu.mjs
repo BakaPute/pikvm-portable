@@ -70,7 +70,7 @@ net.createServer(s => { let b=''; s.on('error',()=>{}); s.on('data', d => { b+=d
   if (m.rot) rot(m.rot, m.gap); if (m.press) { at(0,()=>setPin(5,1)); at(m.press,()=>setPin(5,0)); } if (m.down) setPin(5,1); if (m.up) setPin(5,0);
   if (m.pin!==undefined) setPin(m.pin,m.v); if (m.bat) Object.assign(bat,m.bat); if (m.uart!==undefined) uartOn=m.uart; if (m.loss!==undefined) loss=m.loss;
   if (m.poweroff) { at(1000,()=>setPin(11,1)); at(1100,()=>setPin(11,0)); at(1200,()=>setPin(11,1)); }
-  if (m.powercycle) { setPin(11,0); rx=[]; Q.length=0; rotEnd=0; build(); }
+  if (m.powercycle) { setPin(11,0); rx=[]; Q.length=0; rotEnd=0; nextRx=0; build(); }
   if (m.save) fs.writeFileSync(m.save, flash);
   r = {led, ledN, ms: sim.clock.nanos/1e6|0, cut, boots, on: oled.on, contrast: oled.contrast, d9: oled.d9, db: oled.db, bytes: oled.bytes, ram: Buffer.from(oled.ram).toString('hex')}; if (m.log) r.log=log; if (m.clear) log='';
   s.write(JSON.stringify(r)+'\n'); } }); }).listen(+ctlPort,'127.0.0.1');

@@ -46,7 +46,7 @@ A failure or a timeout never cuts the power. One deliberate exception: if the Pi
 |---|---|
 | `rp2040/main.py` | Loader: takes over the power, picks the application, contains a fallback display (V3.2) |
 | `rp2040/ecran_rp2040.py` | Application: display, menus, knob, LED, serial link |
-| `rp2040/construire.py` | Adds the fonts and shrinks the application below 32 KB |
+| `rp2040/construire.py` | Adds the fonts, shrinks the application below 32 KB and checks that the result is the same program apart from names |
 | `rp2040/faire_uf2.py` | Produces the `.uf2` file |
 
 An application received over the serial link is checked with SHA-256, then tried. It becomes permanent after 15 s with a working link and display. Otherwise, the previous one returns on a later start.
